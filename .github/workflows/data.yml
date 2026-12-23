@@ -1,0 +1,27 @@
+name: quran text
+
+# Compares every letter of the Quran text with two published ones, whenever a data file or the check changes.
+on:
+  push:
+    branches: [main]
+    paths: [public/data/**, scripts/check-data.mjs, scripts/texts.mjs, .github/workflows/data.yml]
+  pull_request:
+    paths: [public/data/**, scripts/check-data.mjs, scripts/texts.mjs, .github/workflows/data.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: letter by letter
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: node scripts/check-data.mjs

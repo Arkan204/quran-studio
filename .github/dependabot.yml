@@ -1,0 +1,26 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7 # a bad version is mostly found in its first days
+    groups:
+      packages:
+        patterns: ["*"]
+    ignore:
+      # TypeScript 7 does not check Svelte files with our tsconfig.json yet. The types of Node belong to the version that is used.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7 # a bad version is mostly found in its first days
+    groups:
+      actions:
+        patterns: ["*"]

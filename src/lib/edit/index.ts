@@ -1,0 +1,4 @@
+/** Splitting, joining and timing of clips. Pure functions: a change returns a new list, or the same one when nothing changed. */
+export { approve, canSplit, goesOn, joinNext, moveEdge, passOn, setSize, setText, splitAt, splitClip } from './change.ts';
+export { keepTimes, makeClips, retime } from './make.ts';
+export { arabicOf, clipAt, isRushed, labelOf, lettersIn, numbersOf, repeatsIn, splitPoints } from './read.ts';

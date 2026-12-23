@@ -1,0 +1,42 @@
+This site stands on the work of others. Here is whose work it is, and what they ask for.
+The program itself is free under the MIT licence, copyright (c) 2026 Arkan Khalid: https://github.com/Arkan204/quran-studio
+
+
+QURAN TEXT
+King Fahd Glorious Quran Printing Complex, Al-Madinah Al-Munawwarah: the Uthmani text in the reading of Hafs. Page signs and
+the numbers of the verses are left out; every letter and every mark is as in the text of the complex. The complex gives its
+Mushaf as Illustrator files, PDF files, pictures and a font, and says: "Mus'haf al-Madinah in these previous formats can be
+used for free in all personal, individual businesses, [...] digital publishing, & for media use, can be used also in websites,
+software" (https://web.archive.org/web/20210227223243/https://dm.qurancomplex.gov.sa/en/copyright-2/). The text itself comes
+from QuranEnc.com, which offers it to developers (https://quranenc.com/en/home/api). Nobody may change its words.
+
+
+LIST OF THE SURAHS
+The names in data/surahs.json came with quran-json 3.1.2 by Risan Bagja Pradana (https://github.com/risan/quran-json/tree/v3.1.2),
+under the Creative Commons Attribution-ShareAlike 4.0 licence (https://creativecommons.org/licenses/by-sa/4.0/). Six Arabic names
+were corrected here, and the hashes were added. This file is under the same licence.
+
+
+RECITATIONS AND THE TIMES OF THEIR WORDS
+MP3Quran.net, https://www.mp3quran.net
+"All rights are available to everyone, and we allow any visitor or developer to copy any material or use any link on the
+websites" (https://www.mp3quran.net/eng/privacy). The times were made automatically and can be wrong. Some were corrected here.
+
+
+RECOGNISING VERSES IN A SOUND
+quran-asr-tiny by Abdou, https://huggingface.co/Abdou/quran-asr-tiny, and ONNX Runtime by Microsoft. Their licences are below.
+
+
+WRITING THE VIDEO FILE
+Mediabunny 1.66.8 and its package @mediabunny/aac-encoder 1.66.8, copyright (c) 2026-present, Vanilagy and contributors. Both
+are under the Mozilla Public License 2.0 (its text is below) and are used unchanged. Their source:
+https://github.com/Vanilagy/mediabunny/tree/v1.66.8
+
+
+SOUND OF THE FINISHED VIDEO
+Where a browser cannot write AAC sound itself, the site uses the AAC encoder of FFmpeg (https://ffmpeg.org) under the GNU
+Lesser General Public License 2.1. It comes unchanged from the package @mediabunny/aac-encoder. Its source: FFmpeg at commit
+60a2818f76dcd1fee3155b1791304af104a0fc1b (https://github.com/FFmpeg/FFmpeg) and the build files of Mediabunny 1.66.8
+(https://github.com/Vanilagy/mediabunny/tree/v1.66.8/packages/aac-encoder). Copies of both are attached to every release of this
+program (https://github.com/Arkan204/quran-studio/releases). This program is open source, so everybody can build it again with
+another version of the encoder.

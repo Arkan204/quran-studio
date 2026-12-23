@@ -1,0 +1,7 @@
+Font of the meaning on this site: NRT Bold, version 1.00
+========================================================
+
+Copyright NRT News. All rights reserved.
+
+The font belongs to NRT. It is not a part of the program: it is not in the repository, and the licence of the program does not
+speak about it. If you want to use it for something else, ask NRT.

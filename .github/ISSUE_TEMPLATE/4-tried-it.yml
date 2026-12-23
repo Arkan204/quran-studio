@@ -1,0 +1,24 @@
+name: I tried it on my device
+description: Safari, an iPhone, an Android phone or another browser. "It works" is useful, too.
+title: "[Tried] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        You can write in Kurdish or in English.
+
+        دەتوانیت بە کوردی یان بە ئینگلیزی بنووسیت.
+  - type: input
+    id: device
+    attributes:
+      label: Device and browser
+      placeholder: iPhone 15, Safari 26
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What worked, and what did not?
+      placeholder: I made a video of surah 112. The picture and the sound were right, but ...
+    validations:
+      required: true

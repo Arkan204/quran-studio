@@ -1,0 +1,93 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: types, unit tests, build (Node ${{ matrix.node }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22.12', 24, 26] # the oldest that works, the one for long, the newest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npx vite build
+
+  # Nothing waits for this one: a new warning about a tool must not stop the other checks.
+  packages:
+    name: known weaknesses in packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: npm audit --audit-level=high
+
+  browser:
+    name: browser (${{ matrix.part }})
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        # Every test but the ones that measure speed: a borrowed machine has no steady speed. See tests/ci.test.ts.
+        part: [app again cuts late, line look offline policy, own panel part phone, repeats safety sizes steady, store tabs tap windows, picture -speed]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends ffmpeg
+      # The recitations are loaded from MP3Quran.net once and then kept here, also when a test fails.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: sounds
+        with:
+          path: .sounds
+          key: sounds-${{ matrix.part }}-newest
+          restore-keys: sounds-${{ matrix.part }}-
+      - run: npm ci
+      - run: npx vite build
+      - run: node tests/browser/all.mjs ${{ matrix.part }}
+        env:
+          SOUNDS: ${{ github.workspace }}/.sounds
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: >-
+          !cancelled() && hashFiles('.sounds/*') != '' &&
+          steps.sounds.outputs.cache-matched-key != format('sounds-{0}-{1}', matrix.part, hashFiles('.sounds/*.json'))
+        with:
+          path: .sounds
+          key: sounds-${{ matrix.part }}-${{ hashFiles('.sounds/*.json') }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: pictures ${{ matrix.part }}
+          path: .shots
+          include-hidden-files: true
+          retention-days: 7

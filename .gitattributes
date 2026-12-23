@@ -1,0 +1,15 @@
+* text=auto eol=lf
+
+*.ttf binary
+*.woff2 binary
+*.wasm binary
+*.onnx binary
+*.png binary
+*.webp binary
+tests/heard/*.costs binary
+tests/heard/*.peaks binary
+
+# Written by programs. The Quran text and its meanings are not in this list: a change in them has to be seen in a review.
+package-lock.json linguist-generated
+public/data/times/** linguist-generated
+public/data/search/** linguist-generated

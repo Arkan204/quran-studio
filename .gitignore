@@ -1,0 +1,7 @@
+node_modules/
+dist/
+src/fonts/own/
+.shots/
+.sounds/
+.env*
+*.tsbuildinfo

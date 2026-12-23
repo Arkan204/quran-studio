@@ -1,0 +1,10 @@
+KURDISH MEANING OF THE QURAN
+============================
+
+From the book "Tafsiri Tawhid" (تەفسیری تەوحید) by Mamosta Abdulqadir Tawhidi. The owner of the book allowed Quran Studio,
+https://github.com/Arkan204/quran-studio, to use it. The text is not under the licence of the program: for any other use, also on
+a site of your own, please ask the owner of the book first.
+
+The meaning on a video is the author's own sentence at the beginning of his explanation. In some verses it goes on with the words
+that follow, and slips of the keyboard were corrected. The program cuts a long meaning into several parts for the screen. This copy
+of the text comes from the app Tafsiri Noor, where a hundred volunteers prepared it.

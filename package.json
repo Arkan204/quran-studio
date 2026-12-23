@@ -1,0 +1,43 @@
+{
+  "name": "quran-studio",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Make Quran videos in the browser: verses timed to the reciter, with their meaning in Kurdish",
+  "license": "MIT",
+  "author": "Arkan Khalid (https://github.com/Arkan204)",
+  "homepage": "https://github.com/Arkan204/quran-studio#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Arkan204/quran-studio.git"
+  },
+  "bugs": "https://github.com/Arkan204/quran-studio/issues",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "svelte-check --fail-on-warnings && vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "check": "svelte-check --fail-on-warnings",
+    "test": "vitest run",
+    "test:browser": "node tests/browser/all.mjs",
+    "data:check": "node scripts/check-data.mjs"
+  },
+  "dependencies": {
+    "@mediabunny/aac-encoder": "1.66.8",
+    "mediabunny": "1.66.8",
+    "onnxruntime-web": "1.31.1",
+    "svelte": "5.63.0"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "7.4.0",
+    "@types/node": "24.19.5",
+    "lucide-static": "1.94.0",
+    "puppeteer-core": "26.3.0",
+    "svelte-check": "4.8.2",
+    "typescript": "6.0.3",
+    "vite": "8.4.5",
+    "vitest": "5.1.2"
+  }
+}

@@ -1,0 +1,8 @@
+Fonts of the screens: Rega Aso and Rega Payam, src/fonts/rega-*.woff2
+=====================================================================
+
+Copyright (c) 2026 RegaLabs. All rights reserved, except for this permission:
+
+RegaLabs allows everybody to use, copy and distribute these font files as a part of Quran Studio, and as a part of
+copies and changed versions of Quran Studio, also for money. The files must stay as they are and keep this text. For
+every other use the RegaFonts License applies: https://github.com/RegaLabs/RegaFonts/blob/main/LICENSE

@@ -1,0 +1,133 @@
+<script lang="ts">
+  import { smallPicture } from '../lib/backdrop.svelte';
+  import { loadText } from '../lib/data';
+  import { messageOf } from '../lib/errors';
+  import { styleOf, textOf } from '../lib/render/frame';
+  import { copyProject, deleteProject, listProjects } from '../lib/store';
+  import { tell } from '../lib/tabs';
+  import type { Project, Reciter, Surah, SurahText } from '../lib/types';
+  import { language } from '../lib/words.svelte';
+  import Dialog from '../ui/Dialog.svelte';
+  import Frame from '../ui/Frame.svelte';
+  import Icon from '../ui/Icon.svelte';
+  import { voiceOf } from '../ui/label';
+
+  interface Props {
+    surahs: Surah[];
+    reciters: Reciter[];
+    onopen: (project: Project) => void;
+    onclose: () => void;
+  }
+
+  let { surahs, reciters, onopen, onclose }: Props = $props();
+  const { t } = $derived(language);
+  let projects = $state.raw<Project[] | null>(null);
+  let texts = $state.raw(new Map<number, SurahText>());
+  /** The own backgrounds, by the id of their video. */
+  let pictures = $state.raw(new Map<string, ImageBitmap | null>());
+  let leaving = $state('');
+  let problem = $state('');
+  /** The video that was nearly deleted. Its button gets the focus back. */
+  let stays = $state('');
+
+  const nameOf = (project: Project) => {
+    const surah = surahs.find(({ n }) => n === project.surah);
+    return surah ? t.surahOf(language.name(surah)) : '';
+  };
+  const rangeOf = ({ first, last }: Project) => (first === last ? t.ayahN(language.num(first)) : t.ayahs(language.num(first), language.num(last)));
+
+  async function load(): Promise<void> {
+    try {
+      const list = await listProjects();
+      const needed = [...new Set(list.map((project) => project.surah))];
+      // One text that is not here must not hide the videos of all the others.
+      const found = await Promise.allSettled(needed.map(loadText));
+      texts = new Map(found.flatMap((one) => (one.status === 'fulfilled' ? [[one.value.n, one.value] as const] : [])));
+      pictures = new Map(await Promise.all(list.map(async ({ id, back }) => [id, back && (await smallPicture(back))] as const)));
+      projects = list;
+      const missing = found.find((one) => one.status === 'rejected');
+      problem = missing ? messageOf(missing.reason) : '';
+    } catch (error) {
+      problem = messageOf(error);
+      projects ??= [];
+    }
+  }
+
+  async function change(work: Promise<unknown>): Promise<void> {
+    try {
+      await work;
+      leaving = '';
+      await load();
+    } catch (error) {
+      problem = messageOf(error);
+    }
+  }
+
+  $effect(() => void load());
+
+  const focus = (node: HTMLElement): void => node.focus();
+</script>
+
+<Dialog title={t.videos} width="860px" {onclose}>
+  <div class="videos scroll">
+    {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+    {#if projects?.length === 0 && !problem}
+      <p class="none"><b>{t.noVideos}</b>{t.noVideosHint}</p>
+    {/if}
+    {#each projects ?? [] as project (project.id)}
+      {const text = $derived(texts.get(project.surah))}
+      {const [clip] = $derived(project.clips)}
+      {const picture = $derived(pictures.get(project.id))}
+      <article>
+        {#if leaving === project.id}
+          <div class="ask" role="alertdialog" aria-label={t.removeAsk(nameOf(project))}>
+            <b>{t.removeAsk(nameOf(project))}</b>
+            <p>{t.removeHint}</p>
+            <button class="button danger" onclick={() => change(deleteProject(project.id).then(() => tell(project.id, true)))}>{t.remove}</button>
+            <button class="button" {@attach focus} onclick={() => ([stays, leaving] = [project.id, ''])}>{t.cancel}</button>
+          </div>
+        {:else}
+          <button class="open" onclick={() => onopen(project)} aria-label={`${t.open}: ${language.join(nameOf(project), rangeOf(project))}`}>
+            <span class="thumb"><span style:aspect-ratio={{ tall: '9 / 16', square: '1', wide: '16 / 9' }[project.format]} class={project.format}>
+              {#if text && clip}<Frame text={textOf(project, clip, text)} style={styleOf(picture ? project : { ...project, back: null })} back={picture} />{/if}
+            </span></span>
+            <b>{nameOf(project)}</b>
+            <span class="info">{rangeOf(project)}</span>
+            <span class="info" dir="auto">{voiceOf(project, reciters)}</span>
+            <span class="info">{language.join(language.when(project.saved), language.clock(project.sound.length))}</span>
+          </button>
+          <div class="tools">
+            <button class="icon-button" title={t.duplicate} aria-label={`${t.duplicate}: ${nameOf(project)}`} onclick={() => change(copyProject(project.id))}><Icon name="copy" size={16} /></button>
+            <button class="icon-button" title={t.remove} aria-label={`${t.remove}: ${nameOf(project)}`} {@attach stays === project.id && focus} onclick={() => (leaving = project.id)}><Icon name="trash" size={16} /></button>
+          </div>
+        {/if}
+      </article>
+    {/each}
+  </div>
+</Dialog>
+
+<style>
+  .videos { padding: 20px; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 22px 18px; min-height: 180px; }
+  article { position: relative; min-height: 260px; }
+  .open { width: 100%; display: grid; gap: 1px; border-radius: var(--r-m); line-height: 1.5; }
+  .thumb { height: 228px; margin-bottom: 9px; display: grid; place-items: center; border-radius: var(--r-m); background: var(--stage); }
+  .thumb > span { overflow: hidden; border-radius: 5px; }
+  .tall { height: 210px; }
+  .square, .wide { width: calc(100% - 16px); }
+  .info { font-size: 12.5px; color: var(--dim); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .tools { position: absolute; inset-block-end: -6px; inset-inline-end: -6px; display: flex; }
+  .open .info:last-child { padding-inline-end: 68px; }
+  .ask { height: 100%; padding: 14px; display: flex; flex-direction: column; justify-content: center; gap: 10px; border-radius: var(--r-m); background: var(--well); font-size: 13px; }
+  .ask p { color: var(--dim); }
+  .danger { background: #c8402a; border-color: #c8402a; color: #ffffff; font-weight: 700; }
+  .none { grid-column: 1 / -1; align-self: center; text-align: center; color: var(--dim); }
+  .none b { display: block; color: var(--ink); font-size: 16px; }
+  .problem { grid-column: 1 / -1; color: var(--warn); }
+  @media (hover: hover) { .open:hover b { text-decoration: underline; text-underline-offset: 5px; } }
+  /* For a finger they get a row of their own, and copying is not beside deleting. */
+  @media (pointer: coarse) {
+    article { padding-bottom: 48px; }
+    .tools { inset-inline: -12px; inset-block-end: 0; justify-content: space-between; }
+    .open .info:last-child { padding: 0; }
+  }
+</style>

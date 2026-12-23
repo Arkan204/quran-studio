@@ -1,0 +1,42 @@
+name: A verse, a meaning or a time is shown wrong
+description: A word, a vowel sign, a Kurdish meaning or the moment at which a verse appears is wrong. These come first.
+title: "[Text] "
+labels: [text]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        You can write in Kurdish or in English.
+
+        دەتوانیت بە کوردی یان بە ئینگلیزی بنووسیت.
+  - type: input
+    id: verse
+    attributes:
+      label: Surah and verse
+      placeholder: "2:255"
+    validations:
+      required: true
+  - type: dropdown
+    id: what
+    attributes:
+      label: What is wrong?
+      options:
+        - The Arabic text of the verse
+        - The Kurdish meaning
+        - The time at which it appears
+        - The place where a long verse is split
+        - The name of a surah or a reciter
+    validations:
+      required: true
+  - type: input
+    id: reciter
+    attributes:
+      label: Reciter
+      description: Only needed when a time is wrong.
+  - type: textarea
+    id: details
+    attributes:
+      label: What stands there, and what should stand there?
+      description: For the Arabic text, please name the Mushaf or the page you compared it with. For the Kurdish one, the page of the book, if you have it.
+    validations:
+      required: true

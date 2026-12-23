@@ -1,0 +1,46 @@
+name: Something does not work
+description: The studio does something wrong, stops, or looks broken.
+title: "[Bug] "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        You can write in Kurdish or in English.
+
+        دەتوانیت بە کوردی یان بە ئینگلیزی بنووسیت.
+  - type: textarea
+    id: what
+    attributes:
+      label: What did you do, and what happened?
+      placeholder: |
+        1. I chose surah ..., verses ..., reciter ...
+        2. I pressed ...
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and its version
+      placeholder: Chrome 158
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device
+      placeholder: Laptop with Windows 11, or iPhone 15
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: A picture of the screen, or the red lines of the browser console (F12), help a lot.

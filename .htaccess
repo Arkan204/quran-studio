@@ -1,0 +1,2 @@
+# Only the folder dist/ belongs on a web server. When the whole project lies on one, the hidden files and folders stay closed.
+RedirectMatch 403 /\.(?!well-known/)
