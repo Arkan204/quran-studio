@@ -74,6 +74,17 @@ async function inPage({ project, text, options, frames, back }) {
   const canvas = Object.assign(document.createElement('canvas'), { width, height });
   const pen = canvas.getContext('2d', { alpha: false });
   const pixels = () => pen.getImageData(0, 0, width, height).data;
+  /** The time of the frame that the player shows. NaN while it has none. */
+  const timeShown = () => {
+    try {
+      const shown = new VideoFrame(player);
+      const { timestamp } = shown;
+      shown.close();
+      return timestamp / 1e6;
+    } catch {
+      return NaN;
+    }
+  };
   for (const frame of frames) {
     const time = frame / options.fps;
     const clip = project.clips.findLast((one) => one.start <= time);
@@ -82,13 +93,7 @@ async function inPage({ project, text, options, frames, back }) {
     player.currentTime = time + 0.5 / options.fps;
     await new Promise((done) => (player.onseeked = done));
     // A busy computer shows the frame a moment after it has said so.
-    for (let tries = 0; tries < 250; tries++) {
-      const shown = new VideoFrame(player);
-      const away = Math.abs(shown.timestamp / 1e6 - time);
-      shown.close();
-      if (away < 0.5 / options.fps) break;
-      await new Promise((done) => setTimeout(done, 20));
-    }
+    for (let tries = 0; tries < 250 && !(Math.abs(timeShown() - time) < 0.5 / options.fps); tries++) await new Promise((done) => setTimeout(done, 20));
     pen.drawImage(player, 0, 0);
     await keep(`played-${frame}`, pixels());
   }
