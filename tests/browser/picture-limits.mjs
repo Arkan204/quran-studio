@@ -41,9 +41,12 @@ async function exportOnce({ project, text, options, name, sound = 'sound', back 
 async function stored() {
   const root = await navigator.storage.getDirectory();
   const { NAME } = await import('/src/lib/name.ts');
-  const folder = await root.getDirectoryHandle(NAME).catch(() => null);
   const files = [];
-  if (folder) for await (const [name, file] of folder) files.push([name, (await file.getFile()).size]);
+  try {
+    for await (const [name, file] of await root.getDirectoryHandle(NAME)) files.push([name, (await file.getFile()).size]);
+  } catch (error) {
+    if (error.name !== 'NotFoundError') throw error; // no folder yet, or an export has taken the file away in this very moment
+  }
   return files;
 }
 
@@ -127,6 +130,7 @@ const CASES = {
       check('disk: a full disk is noticed before the picture is drawn', full.code === 'no-space' && full.steps.at(-1)[0] <= 0.2, `${full.code} after ${full.seconds.toFixed(1)} s`);
       await cdp.send('Storage.overrideQuotaForOrigin', { origin: new URL(page.url()).origin, quotaSize: 1e9 });
       const filling = page.evaluate(exportOnce, { project, text, options: { size: 1080, fps: 30 } });
+      filling.catch(() => {}); // when something else goes wrong first, that is what the test has to tell
       while (!(await page.evaluate(stored))[0]?.[1]) await new Promise((done) => setTimeout(done, 20));
       await cdp.send('Storage.overrideQuotaForOrigin', { origin: new URL(page.url()).origin, quotaSize: 1e6 });
       const filled = await filling;
