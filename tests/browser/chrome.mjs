@@ -20,6 +20,11 @@ export async function open({ width = 1440, height = 900, phone = false, ratio = 
     ignoreDefaultArgs: scrollbars ? ['--hide-scrollbars'] : [],
     args: [...kept, ...(phone ? [] : ['--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4']), '--mute-audio', '--autoplay-policy=no-user-gesture-required', '--no-first-run', '--force-color-profile=srgb']
   });
+  // When Chrome itself ends, a test only sees that something does not come. This says why.
+  let closing = false;
+  const close = browser.close.bind(browser);
+  browser.close = () => ((closing = true), close());
+  browser.once('disconnected', () => closing || check('Chrome goes on running', false, 'it ended by itself'));
   const page = await browser.newPage();
   await page.setViewport({ width, height, deviceScaleFactor: ratio, isMobile: phone, hasTouch: phone });
   const problems = [];

@@ -32,7 +32,8 @@ function measure(pictures, planned) {
   // A busy computer leaves pictures out. What happened then nobody can see, so the time is not known better than that.
   const lost = pictures.slice(1).reduce((sum, { at }, k) => sum + Math.max(0, at - pictures[k].at - 17), 0);
   const steps = pictures.length - 1;
-  return { said: `${Math.round(time)} of ${Math.round(planned)} ms in ${steps} steps`, right: Math.abs(time - planned) < 120 + lost && steps > 8 };
+  const enough = lost < 100 ? 9 : 3; // a text that comes at once needs one or two
+  return { said: `${Math.round(time)} of ${Math.round(planned)} ms in ${steps} steps`, right: Math.abs(time - planned) < 120 + lost && steps >= enough };
 }
 
 const helpers = (page) => {

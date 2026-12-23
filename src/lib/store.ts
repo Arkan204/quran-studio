@@ -206,8 +206,14 @@ interface Bytes {
   type: string;
 }
 
-/** In a private window Safari keeps no files, but it keeps their bytes. */
+/**
+ * Chrome puts a blob of several parts together in the background. Since version 149 the whole browser ends, with every tab,
+ * when it is told to keep one that is not ready, which happens on slow devices. The first byte can be read as soon as it is.
+ *
+ * In a private window Safari keeps no files, but it keeps their bytes.
+ */
 export async function putBlob(key: string, blob: Blob): Promise<void> {
+  await blob.slice(0, 1).arrayBuffer();
   try {
     await put(BLOBS, blob, key);
   } catch (error) {

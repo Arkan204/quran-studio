@@ -1,6 +1,6 @@
 /**
  * The proof that a video is not lost, in a real Chrome: saves in order, a tab that closes right after a save, a file of
- * 100 MB, shared files, a full disk, a tab with an older and one with a newer version of the app, and blocked storage.
+ * 100 MB, a sound in pieces, shared files, a full disk, a tab with an older and one with a newer version of the app, and blocked storage.
  *
  * node tests/browser/store.mjs
  */
@@ -216,6 +216,23 @@ async function tests({ page }) {
   check('and the newer project is not damaged', safe);
 }
 
+/** In a browser of its own, because without the waiting in `putBlob` it would end here, and every tab with it. */
+async function inPieces({ page }) {
+  await page.evaluate(inPage);
+  const back = await page
+    .evaluate(async () => {
+      await store.listProjects(); // the database is open, so nothing gives Chrome more time
+      // Every blob is made of parts of the one before, so it takes a while to put the last one together.
+      let sound = new Blob([new Uint8Array(300_000).fill(7)]);
+      for (let k = 0; k < 300; k++) sound = new Blob([sound.slice(0, 100_000), sound.slice(100_000)]);
+      await store.putBlob('sound-pieces', sound);
+      const bytes = new Uint8Array(await (await store.getBlob('sound-pieces')).arrayBuffer());
+      return bytes.length === 300_000 && bytes.every((byte) => byte === 7) ? 'whole' : `${bytes.length} bytes`;
+    })
+    .catch((error) => error.message);
+  check('a sound that Chrome is still putting together is kept', back === 'whole', back);
+}
+
 /** In a browser of its own, because Chrome remembers for a while how much room there was. */
 async function fullDisk({ page }) {
   const { origin } = new URL(page.url());
@@ -246,6 +263,7 @@ async function fullDisk({ page }) {
 }
 
 await inChrome(tests, { plugins: [nextVersion] });
+await inChrome(inPieces);
 await inChrome(fullDisk);
 
 // A browser whose person has forbidden all cookies and site data.
