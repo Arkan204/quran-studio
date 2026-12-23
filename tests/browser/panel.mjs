@@ -54,7 +54,8 @@ async function onLaptop() {
       const before = seen('.cuts');
       [...document.querySelectorAll('[aria-label="بەشی دواتر"]')].find((button) => !button.closest('.view')).click();
       const places = [];
-      for (const begin = performance.now(); performance.now() - begin < 600; ) {
+      // A slow computer shows only a few pictures in this time, and without some of them nothing is seen.
+      for (const begin = performance.now(); performance.now() - begin < 600 || places.length < 8; ) {
         await new Promise(requestAnimationFrame);
         places.push(Math.round(document.querySelector('.stepper').getBoundingClientRect().top));
       }

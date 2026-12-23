@@ -62,8 +62,7 @@ export function waysOf(page) {
 
   /** Writes the number of the last verse. */
   async function upTo(last) {
-    await page.click('.range input:last-of-type');
-    await settle(100); // the click chooses the old number
+    await page.click('.range input:last-of-type'); // the click chooses the old number
     await page.keyboard.type(last);
     await page.keyboard.press('Enter');
     await settle(300);

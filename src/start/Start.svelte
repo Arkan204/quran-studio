@@ -201,15 +201,26 @@
   }
 
   function stepRange(side: 'first' | 'last', event: KeyboardEvent): void {
+    entered = false;
     const way = { ArrowUp: 1, ArrowDown: -1 }[event.key];
     if (!way) return;
     event.preventDefault();
     setRange(side, (side === 'first' ? first : last) + way);
   }
 
-  /** A click chooses the whole number, so typing replaces it. It waits until the click has placed the cursor. */
-  function chooseAll({ currentTarget: box }: Box): void {
-    requestAnimationFrame(() => box.select());
+  /** Somebody has just gone into a number, and has not typed yet. */
+  let entered = false;
+
+  /** Going into a number chooses all of it, so typing replaces it. */
+  function enterRange({ currentTarget: box }: Box): void {
+    box.select();
+    entered = true;
+  }
+
+  /** A click that leads into it places the cursor after that, so the number is chosen again. The next click may place it. */
+  function clickRange({ currentTarget: box }: Box): void {
+    if (entered) box.select();
+    entered = false;
   }
 
   async function make(): Promise<void> {
@@ -229,9 +240,9 @@
   <div class="range">
     <h2>
       {t.ayah}
-      <input inputmode="numeric" value={language.num(first)} aria-label={t.firstAyah} onfocus={chooseAll} onkeydown={(event) => stepRange('first', event)} onchange={(event) => typeRange('first', event)} />
+      <input inputmode="numeric" value={language.num(first)} aria-label={t.firstAyah} onfocus={enterRange} onclick={clickRange} onkeydown={(event) => stepRange('first', event)} onchange={(event) => typeRange('first', event)} />
       {t.to}
-      <input inputmode="numeric" value={language.num(last)} aria-label={t.lastAyah} onfocus={chooseAll} onkeydown={(event) => stepRange('last', event)} onchange={(event) => typeRange('last', event)} />
+      <input inputmode="numeric" value={language.num(last)} aria-label={t.lastAyah} onfocus={enterRange} onclick={clickRange} onkeydown={(event) => stepRange('last', event)} onchange={(event) => typeRange('last', event)} />
     </h2>
     {#if half}<span class="hint" role="status">{t.pickEnd}</span>{:else}<button class="button small" disabled={first === 1 && last === surah.ayahs} onclick={() => ([first, last] = [1, surah.ayahs])}>{t.whole}</button>{/if}
   </div>

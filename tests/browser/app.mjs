@@ -40,12 +40,24 @@ try {
   const range = async () => (await page.$$eval('.range input', (boxes) => boxes.map((one) => one.value))).map(western).join(' to ');
   const all = await range();
   const [firstBox, lastBox] = await page.$$('.range input');
+  // As on a slow device: the next picture comes late, and the number is typed before it.
+  await page.evaluate(() => {
+    const next = window.requestAnimationFrame;
+    window.requestAnimationFrame = (run) => next(() => setTimeout(run, 400));
+    window.quick = () => (window.requestAnimationFrame = next);
+  });
   for (const [field, keys] of [[lastBox, ['5', 'Enter']], [firstBox, ['٣', 'Enter', 'ArrowDown']]]) {
     await field.click();
-    await settle(60);
     for (const key of keys) await (key.length > 1 ? page.keyboard.press(key) : page.keyboard.type(key));
   }
+  await settle(500); // now everything that waited for a picture has come
+  await page.evaluate(() => window.quick());
   check('typing in a number box replaces the number', (await range()) === '2 to 5', await range());
+  const digitsChosen = (field) => field.evaluate((node) => node.selectionEnd - node.selectionStart);
+  await firstBox.click();
+  const inside = await digitsChosen(firstBox);
+  await lastBox.click();
+  check('a click that leads into a number chooses all of it, a click inside it does not', inside === 0 && (await digitsChosen(lastBox)) === 1, `${inside} and ${await digitsChosen(lastBox)} digits`);
   await press('هەموو سوورەتەکە');
   await settle(60);
   check('one button takes the whole surah again', (await range()) === all, all);
