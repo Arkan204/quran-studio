@@ -10,7 +10,8 @@ const HERE = new URL('./', import.meta.url);
 const HELPERS = ['all', 'chrome', 'picture-given', 'picture-lab', 'sounds', 'ways'];
 /** They measure speed, or tap along with a sound that plays. */
 const ALONE = ['picture-speed', 'speed', 'tap'];
-const LIMIT = 300_000;
+/** Milliseconds for one test. The longest one takes three to five minutes on a borrowed machine. */
+const LIMIT = 600_000;
 
 const asked = process.argv.slice(2);
 const wanted = asked.filter((part) => !part.startsWith('-'));

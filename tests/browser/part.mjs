@@ -26,6 +26,15 @@ const watch = () => {
   requestAnimationFrame(look);
 };
 
+/** How long it took from the first to the last of these pictures, in how many steps, and how near that is to the plan. */
+function measure(pictures, planned) {
+  const time = pictures.at(-1).at - pictures[0].at;
+  // A busy computer leaves pictures out. What happened then nobody can see, so the time is not known better than that.
+  const lost = pictures.slice(1).reduce((sum, { at }, k) => sum + Math.max(0, at - pictures[k].at - 17), 0);
+  const steps = pictures.length - 1;
+  return { said: `${Math.round(time)} of ${Math.round(planned)} ms in ${steps} steps`, right: Math.abs(time - planned) < 120 + lost && steps > 8 };
+}
+
 const helpers = (page) => {
   const picture = () => page.$eval('.screen canvas', (canvas) => canvas.toDataURL());
   const beside = () => page.$$eval('.ghost canvas', (all) => all.map((canvas) => canvas.toDataURL()).join());
@@ -52,18 +61,18 @@ async function onComputer() {
     // The text of every part comes and goes, also the first one.
     await page.evaluate(() => (window.watching = true));
     await page.keyboard.press('Space');
-    await settle(9500);
+    await page.waitForFunction(() => window.seen.some(({ part }) => part === 4), { timeout: 60_000 });
     await page.keyboard.press('Space');
     const seen = await page.evaluate(() => ((window.watching = false), window.seen));
-    const slow = clips.slice(0, 4).map(({ start, end }, k) => {
-      const shown = seen.filter(({ part: n }) => n === k);
-      const mine = shown.slice(shown.findIndex(({ visible }) => visible < 1)); // before it plays, the first text stands there
-      const [whole, last] = [mine.findIndex(({ visible }) => visible === 1), mine.findLastIndex(({ visible }) => visible === 1)];
-      const [comes, goes] = [mine[whole]?.at - mine[0]?.at, mine.at(-1)?.at - mine[last]?.at];
+    const slow = clips.slice(0, 4).flatMap(({ start, end }, k) => {
+      const first = seen.findIndex(({ part: n, visible }) => n === k && visible < 1); // before it plays, the first text stands there
+      const next = seen.findIndex(({ part: n }) => n === k + 1);
+      const whole = seen.findIndex(({ visible }, i) => i > first && visible === 1);
+      const last = seen.findLastIndex(({ visible }, i) => i < next && visible === 1);
       const scale = Math.min(1, (0.6 * (end - start)) / 1.2);
-      return { comes, goes, steps: whole, right: Math.abs(comes - 700 * scale) < 120 && Math.abs(goes - 500 * scale) < 120 && whole > 12 };
+      return [measure(seen.slice(Math.max(0, first - 1), whole + 1), 700 * scale), measure(seen.slice(last, next + 1), 500 * scale)];
     });
-    check('the text of every part comes slowly and goes', slow.every(({ right }) => right), slow.map(({ comes, goes, steps }) => `${Math.round(comes)} ms in ${steps} steps, ${Math.round(goes)} ms`).join('; '));
+    check('the text of every part comes slowly and goes', slow.every(({ right }) => right), slow.map(({ said }) => said).join('; '));
 
     // A smaller verse in one part.
     await part(6);

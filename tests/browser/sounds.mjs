@@ -4,7 +4,7 @@
  * Run: SOUNDS=<folder> npm run test:browser
  */
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { readFile, rename, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:https';
@@ -56,10 +56,12 @@ export async function answerTo(url, range = '', folder = process.env.SOUNDS) {
   } catch {
     const { status, headers, body } = await loaded(url, range);
     if (status < 300) {
-      // Two tests run at the same time, so a file only gets its name when it is complete.
+      // Two tests, or two pages of one test, may load the same sound at the same moment. So everybody writes a file of its own,
+      // and it only gets its name when it is complete.
       for (const [name, content] of [[file, body], [`${file}.json`, JSON.stringify({ url, range, status, headers })]]) {
-        await writeFile(`${name}.${process.pid}`, content);
-        await rename(`${name}.${process.pid}`, name);
+        const own = `${name}.${randomUUID()}`;
+        await writeFile(own, content);
+        await rename(own, name);
       }
     }
     return { status, headers, body };
