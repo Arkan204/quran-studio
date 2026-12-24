@@ -15,8 +15,7 @@ Instagram or YouTube.
 There is no server of ours, no account and no upload: your sounds, pictures and videos stay on your device. Only the
 recitations come from outside: your browser loads them from MP3Quran.net.
 
-There is no public address of the studio yet. You start it on your own computer with a few commands
-([how](#try-it-on-your-computer)), or somebody puts it on a website for you.
+**[Open the studio](https://arkan204.github.io/quran-studio/)**, or [start it on your own computer](#try-it-on-your-computer).
 
 ## What it does
 

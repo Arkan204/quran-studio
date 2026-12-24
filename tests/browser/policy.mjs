@@ -21,7 +21,7 @@ try {
   });
   // On the first visit nothing stands between the page and the server. From the second one on sw.js does, and the workers start in
   // another way, see src/lib/start-worker.ts.
-  for (const [visit, start] of [['first', 'blob:'], ['second', 'http:']]) {
+  for (const [visit, start] of [['first', 'blob:'], ['second', new URL(URL_).protocol]]) {
     await page.goto(URL_);
     await page.waitForSelector('.four .row');
     await page.type('.search input', 'ولقد يسرنا القرآن للذكر');
