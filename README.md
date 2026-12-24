@@ -57,7 +57,7 @@ You can write it differently in your own video, or build the studio [with anothe
 
 If the studio shows something wrong, a letter of a verse, a meaning or a time, please
 [tell us](https://github.com/Arkan204/quran-studio/issues/new?template=1-text-or-time.yml). Those reports come first.
-No GitHub account? Write to contact@regalabs.dev.
+No GitHub account? Write to arkan.xalid2004@gmail.com.
 
 ## Try it on your computer
 

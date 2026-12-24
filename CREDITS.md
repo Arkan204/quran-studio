@@ -70,5 +70,5 @@ The check of the data asks [Quran.com](https://quran.com) for the text of the Ki
 
 ## Something is wrong here?
 
-If something of yours is used here in a way that you don't want, or a name is missing, write to contact@regalabs.dev, and we
+If something of yours is used here in a way that you don't want, or a name is missing, write to arkan.xalid2004@gmail.com, and we
 will put it right.

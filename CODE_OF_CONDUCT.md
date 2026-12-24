@@ -12,6 +12,6 @@ work with it, with respect. Issues are for the program and for mistakes in its d
 
 ## Reporting
 
-If somebody's behaviour here is a problem, write to contact@regalabs.dev. The maintainers read every report, keep it to
+If somebody's behaviour here is a problem, write to arkan.xalid2004@gmail.com. The maintainers read every report, keep it to
 themselves and answer it. They may remove comments, commits and other contributions that break these rules, and may
 block people who keep breaking them.

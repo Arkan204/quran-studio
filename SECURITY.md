@@ -5,7 +5,7 @@
 Please don't open a public issue for a security problem. Report it privately instead:
 
 - on GitHub, with [**Report a vulnerability**](https://github.com/Arkan204/quran-studio/security/advisories/new), or
-- by email to contact@regalabs.dev.
+- by email to arkan.xalid2004@gmail.com.
 
 Say what you found, how to repeat it, and which version or commit you used. You should get an answer within a week.
 When the problem is repaired, we name you as the person who found it, unless you don't want that.
