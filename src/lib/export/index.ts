@@ -1,3 +1,4 @@
+import type { Face } from '../render/fonts.ts';
 import { SIZE, styleOf, textOf } from '../render/frame.ts';
 import { listen } from '../sound/listen.ts';
 import { gainFor } from '../sound/loudness.ts';
@@ -19,6 +20,8 @@ export interface ExportJob {
   sound: Blob;
   /** The person's own picture or video, when the project has one. */
   back: Blob | null;
+  /** The font of the meanings. */
+  face: Face;
   options: ExportOptions;
 }
 
@@ -96,12 +99,12 @@ function pictureFor(format: Format, { size, fps }: ExportOptions): Picture {
   return { width: Math.round(width * scale), height: Math.round(height * scale), fps };
 }
 
-function planFor({ project, text, sound, back, options }: ExportJob, gain: number): Plan {
+function planFor({ project, text, sound, back, face, options }: ExportJob, gain: number): Plan {
   return {
     picture: pictureFor(project.format, options),
     length: project.sound.length,
     screens: project.clips.map((clip) => ({ start: clip.start, end: clip.end, text: textOf(project, clip, text) })),
-    style: styleOf(project),
+    style: styleOf(project, face),
     sound,
     gain,
     back: project.back && back ? { kind: project.back.kind, blob: back } : null

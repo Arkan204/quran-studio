@@ -58,7 +58,7 @@ const offline: Plugin = {
   }
 };
 
-/** Packages that are part of the finished site, with the files that have their licence. Everything else is in licences/. */
+/** Packages that are part of the finished site, with the files that have their licence. Everything else has a file in licences/. */
 const SHIPPED: Record<string, string[]> = {
   svelte: ['LICENSE.md'],
   'lucide-static': ['LICENSE'],
@@ -76,12 +76,14 @@ function termsOfOwnFont(): string[] {
 }
 
 /** Whose work the site stands on, and all licences in full. Texts of your own have terms of their own. */
-function allLicences(ownMeaning: boolean): string {
+export function allLicences(ownMeaning: boolean): string {
   const packages = Object.entries(SHIPPED).map(([name, files]) => {
     const { version, homepage } = JSON.parse(readText(`node_modules/${name}/package.json`)) as { version: string; homepage: string };
     return chapter(`${name} ${version}, ${homepage}`, ...files.map((file) => `node_modules/${name}/${file}`));
   });
-  const others = [...(ownMeaning ? [] : ['meanings']), 'hafs', 'noto', 'rega', 'quran-asr-tiny'].map((name) => readText(`licences/${name}.txt`));
+  // These have a place of their own below, or belong to something that is not in this site.
+  const elsewhere = ['site.txt', 'onnxruntime.txt', 'nrt.txt', ...(ownMeaning ? ['meanings.txt'] : [])];
+  const others = readdirSync(join(import.meta.dirname, 'licences')).filter((name) => !elsewhere.includes(name)).map((name) => readText(`licences/${name}`));
   return `${[readText('licences/site.txt'), chapter('Quran Studio, https://github.com/Arkan204/quran-studio', 'LICENSE'), ...termsOfOwnFont(), ...others, ...packages, readText('licences/onnxruntime.txt')].join('\n\n\n')}\n`;
 }
 

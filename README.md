@@ -32,6 +32,8 @@ recitations come from outside: your browser loads them from MP3Quran.net.
   place.
 - **Five looks, or your own picture or video behind the text.** Upright, square or wide, with a text size for the whole video
   or for one part.
+- **The font that you like for the meaning.** Choose one from the list under "Look", or open a font file of your own. The
+  studio makes all of them equally large and tells you when a font lacks Kurdish letters.
 - **MP4 up to 4K, up to 60 pictures a second,** written by your browser. On a normal laptop a Full HD video is finished several
   times faster than it plays.
 - **Works without internet** once you have opened it, with the recitations that you have already used.
@@ -86,8 +88,8 @@ Three things to know:
 
 - The studio only makes videos on pages with `https`, and on your own computer.
 - A web server other than Apache does not read the file `.htaccess`. Please set the headers that stand in it yourself.
-- The meaning in the pictures above is drawn in the font NRT. It belongs to the broadcaster NRT and is not in this repository, so
-  your copy draws the meaning in Noto Sans Arabic. You can [add a font of your own](docs/data.md#another-font-for-the-meaning).
+- On the live page and in the pictures above, the usual font of the meaning is NRT. It belongs to the broadcaster NRT and is not in
+  this repository, so your copy begins with Noto Sans Arabic. You can [make another font the usual one](docs/data.md#another-font-for-the-meaning).
 
 ## Browsers
 

@@ -55,7 +55,7 @@ jobs:
       fail-fast: false
       matrix:
         # Every test but the ones that measure speed: a borrowed machine has no steady speed. See tests/ci.test.ts.
-        part: [app again cuts late, line look offline policy, own panel part phone, repeats safety sizes steady, store tabs tap windows, picture -speed]
+        part: [app again cuts late, fonts line look offline policy, own panel part phone, repeats safety sizes steady, store tabs tap windows, picture -speed]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -123,15 +123,16 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/releases" --jq '.[].assets[].name' > assets.txt
           grep -qx "ffmpeg-$commit.tar.gz" assets.txt || { echo "::error::No release has the source of this encoder yet. Push a tag, wait for the release, then run this job again."; exit 1; }
       - run: npm ci
-      # With this secret the page draws the meaning in NRT Bold. The font belongs to NRT, so it is not in this repository, see CREDITS.md.
+      # With this secret the usual font of the meaning is NRT Bold, and the list of the fonts calls it as its file is called.
+      # The font belongs to NRT, so it is not in this repository, see CREDITS.md.
       - name: Font of the meaning
         env:
           FONT: ${{ secrets.MEANING_FONT }}
         run: |
           test -n "$FONT" || { echo 'There is no MEANING_FONT: the page draws the meaning in Noto Sans Arabic.'; exit 0; }
           mkdir -p src/fonts/own
-          printf '%s' "$FONT" | base64 -d > src/fonts/own/nrt-bold.woff2
-          test "$(head -c 4 src/fonts/own/nrt-bold.woff2)" = wOF2
+          printf '%s' "$FONT" | base64 -d > src/fonts/own/NRT.woff2
+          test "$(head -c 4 src/fonts/own/NRT.woff2)" = wOF2
           cp licences/nrt.txt src/fonts/own/
       - run: npx vite build
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0

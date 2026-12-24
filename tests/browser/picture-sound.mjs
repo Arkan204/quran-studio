@@ -40,6 +40,7 @@ const KINDS = {
 /** Exports with every sound. Also gives the clicks as Chrome's own player hears them, in the source and in the video. */
 async function inPage({ project, text, names, fps }) {
   const { exportVideo } = await import('/src/lib/export/index.ts');
+  const { openFont } = await import('/src/lib/fonts.svelte.ts');
   const heard = async (blob) => {
     const buffer = await new OfflineAudioContext(1, 1, 48_000).decodeAudioData(await blob.arrayBuffer());
     return new Blob([buffer.getChannelData(0)]);
@@ -47,7 +48,7 @@ async function inPage({ project, text, names, fps }) {
   const keep = (name, body) => fetch(`/keep/${name}`, { method: 'POST', body });
   for (const [k] of names.entries()) {
     const sound = await (await fetch(`/given/sound${k}`)).blob();
-    const video = await exportVideo({ project, text, sound, back: null, options: { size: 720, fps } }, () => {}, new AbortController().signal);
+    const video = await exportVideo({ project, text, sound, back: null, face: await openFont(null), options: { size: 720, fps } }, () => {}, new AbortController().signal);
     await keep(`video${k}.mp4`, video);
     await keep(`source${k}`, await heard(sound));
     await keep(`played${k}`, await heard(video));

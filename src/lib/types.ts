@@ -129,6 +129,14 @@ export interface Background {
   place?: number;
 }
 
+/** A font for the meanings, in place of the usual one. */
+export interface Font {
+  /** One of the fonts in fonts.svelte.ts, or the key of the person's own file in the blob store. */
+  id: string;
+  /** What the own file is called. */
+  name?: string;
+}
+
 export interface Project {
   v: 1;
   id: string;
@@ -155,6 +163,8 @@ export interface Project {
   tafsir: number;
   showTafsir: boolean;
   showNumbers: boolean;
+  /** Without one, the meanings are in the usual font. */
+  font?: Font | null;
   format: Format;
   back: Background | null;
 }

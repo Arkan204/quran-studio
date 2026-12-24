@@ -15,7 +15,7 @@ const everything: [string, () => Promise<unknown>][] = [
   ['getProject', () => getProject('a')],
   ['copyProject', () => copyProject('a')],
   ['deleteProject', () => deleteProject('a')],
-  ['tidy', () => tidy()],
+  ['tidy', () => tidy([])],
   ['putBlob', () => putBlob('sound-a', new Blob(['x']))],
   ['getBlob', () => getBlob('sound-a')]
 ];

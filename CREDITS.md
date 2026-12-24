@@ -42,9 +42,13 @@ it. May Allah reward them.
 | File in `src/fonts` | What it is | Terms |
 |---|---|---|
 | `Hafs.ttf` | KFGQPC HafsEx1 Uthmanic Script 0.12, copyright 2010 King Fahd Glorious Quran Printing Complex. It draws the verses | [Free to use, copy and distribute](licences/hafs.txt). It must not be sold or changed, so the file is the original one, and it has to stay that way: no smaller copy, no other format |
-| `noto-sans-arabic-bold.woff2`, `digits-*.woff2` | Noto Sans Arabic 2.012, copyright 2022 The Noto Project Authors. It draws the meaning on the video where no [other font](docs/data.md#another-font-for-the-meaning) was added, the signs that such a font lacks, and the Kurdish digits on the buttons | [SIL Open Font License 1.1](licences/noto.txt) |
-| none, it is not in this repository | NRT Bold 1.00, copyright NRT News. The meaning in the pictures of the README is drawn in it | All rights reserved. If you want to use it, ask NRT |
+| `noto-sans-arabic-bold.woff2`, `digits-*.woff2` | Noto Sans Arabic 2.012, copyright 2022 The Noto Project Authors. It draws the meaning on the video where nobody chose [another font](docs/data.md#another-font-for-the-meaning), the signs that such a font lacks, and the Kurdish digits on the buttons | [SIL Open Font License 1.1](licences/ofl.txt) |
+| `vazirmatn-bold.woff2`, `zain-bold.woff2`, `noto-kufi-arabic-bold.woff2`, `mirza-bold.woff2`, `amiri-bold.woff2`, `aref-ruqaa-bold.woff2` | Vazirmatn 33.003, Zain 2.000, Noto Kufi Arabic 2.109, Mirza 1.001, Amiri 1.002 and Aref Ruqaa 1.003, each copyright its project authors. Other fonts that one can choose for the meaning | [SIL Open Font License 1.1](licences/ofl.txt) |
+| none, it is not in this repository | NRT Bold 1.00, copyright NRT News. The [live page](https://arkan204.github.io/quran-studio/) and the pictures in the README draw the meaning in it | All rights reserved. If you want to use it, ask NRT |
 | `rega-aso-*.woff2`, `rega-payam-bold.woff2` | Rega Aso and Rega Payam, copyright 2026 RegaLabs. They draw the buttons and menus | [Free as a part of Quran Studio](licences/rega.txt) and of its copies, not on their own |
+
+A font file that somebody opens in the studio stays on their device. Many fonts are free for private videos but not for a business, so
+look at the terms of its maker.
 
 ## Libraries in the finished site
 

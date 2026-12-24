@@ -1,9 +1,29 @@
-Kurdish font of the videos: Noto Sans Arabic, version 2.012
-===========================================================
+Fonts for the meaning
+=====================
 
+src/fonts/noto-sans-arabic-bold.woff2, digits-regular.woff2 and digits-bold.woff2: Noto Sans Arabic, version 2.012
 Copyright 2022 The Noto Project Authors (https://github.com/notofonts/arabic)
 
-src/fonts/noto-sans-arabic-bold.woff2 is the bold weight of the variable font, src/fonts/digits-*.woff2 hold only its digits.
+src/fonts/vazirmatn-bold.woff2: Vazirmatn, version 33.003
+Copyright 2015 The Vazirmatn Project Authors (https://github.com/rastikerdar/vazirmatn)
+
+src/fonts/zain-bold.woff2: Zain, version 2.000
+Copyright 2024 The Zain Project Authors (https://github.com/googlefonts/zain)
+
+src/fonts/noto-kufi-arabic-bold.woff2: Noto Kufi Arabic, version 2.109
+Copyright 2022 The Noto Project Authors (https://github.com/notofonts/arabic)
+
+src/fonts/mirza-bold.woff2: Mirza, version 1.001
+Copyright 2015 The Mirza Project Authors (https://github.com/Tarobish/Mirza)
+
+src/fonts/amiri-bold.woff2: Amiri, version 1.002
+Copyright 2010-2022 The Amiri Project Authors (https://github.com/aliftype/amiri).
+
+src/fonts/aref-ruqaa-bold.woff2: Aref Ruqaa, version 1.003
+Copyright 2015-2020 The Aref Ruqaa Project Authors (https://github.com/alif-type/aref-ruqaa), with Reserved Font Name EURM10.
+
+The files were made smaller for the web. They hold only the bold weight, and all but the first one only the letters and signs that
+Arabic and Kurdish texts need. The two files with digits have only the digits of Noto Sans Arabic.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

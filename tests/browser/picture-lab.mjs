@@ -29,7 +29,7 @@ const lab = (given, folder) => ({
       const name = path.basename(pathname);
       if (pathname === '/lab') {
         response.setHeader('content-type', 'text/html; charset=utf-8');
-        response.end('<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,"><title>lab</title>');
+        response.end('<!doctype html><html lang="ckb" dir="rtl"><meta charset="utf-8"><link rel="icon" href="data:,"><title>lab</title>');
       } else if (pathname.startsWith('/given/') && given[name]) {
         response.setHeader('content-type', name.endsWith('.js') ? 'text/javascript' : 'application/octet-stream');
         response.end(given[name]);

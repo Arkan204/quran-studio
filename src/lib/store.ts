@@ -1,5 +1,5 @@
 import { NAME } from './name';
-import type { Project } from './types';
+import type { Font, Project } from './types';
 
 /**
  * full: no room left on this device. denied: this window may not keep anything, such as a private window or one with
@@ -165,11 +165,11 @@ export const copyProject = (id: string): Promise<Project> =>
     return copy;
   });
 
-/** The files a project needs. What belongs to a file has its key and an ending, such as `sound-1.peaks`. */
+/** The files that belong to a project. What belongs to a file has its key and an ending, such as `sound-1.peaks`. */
 const filesOf = ({ sound, back }: Project): string[] => (back ? [sound.blob, back.blob] : [sound.blob]);
 const fileOf = (key: string): string => key.split('.')[0]!;
 
-/** Deletes a project, and its files when no other project uses them. */
+/** Deletes a project, and its files when no other project uses them. Only its font stays: it may be in the person's list, see `tidy`. */
 export const deleteProject = (id: string): Promise<void> =>
   run('readwrite', [PROJECTS, BLOBS], async (projects, blobs) => {
     const all = await result<Project[]>(projects!.getAll());
@@ -184,11 +184,14 @@ export const deleteProject = (id: string): Promise<void> =>
 
 /**
  * Deletes the files that no project has used for a day, such as the sound of the reciter before. Not at once: undo can
- * bring them back, and a new project stores its sound before itself. To be called when the app starts.
+ * bring them back, and a new project stores its sound before itself. `fonts` stay without a project, too. To be called when
+ * the app starts.
  */
-export const tidy = (): Promise<void> =>
+export const tidy = (fonts: (Font | null)[]): Promise<void> =>
   run('readwrite', [PROJECTS, BLOBS], async (projects, blobs) => {
-    const used = new Set((await result<Project[]>(projects!.getAll())).flatMap(filesOf));
+    const all = await result<Project[]>(projects!.getAll());
+    const needed = [...all.map(({ font }) => font), ...fonts].map((font) => font?.id);
+    const used = new Set([...all.flatMap(filesOf), ...needed]);
     const marks = await result<Map<string, number> | undefined>(blobs!.get(UNUSED));
     const keys = (await result(blobs!.getAllKeys())).map(String).filter((key) => key !== UNUSED && !used.has(fileOf(key)));
     const now = Date.now();

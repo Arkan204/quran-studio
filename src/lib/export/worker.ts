@@ -1,7 +1,7 @@
 /** Makes the whole video in the background: the picture and the sound at the same time, then the file. */
 
 import { EncodedAudioPacketSource, EncodedVideoPacketSource, Output } from 'mediabunny';
-import { loadVideoFonts } from '../render/fonts.ts';
+import { addFont, loadVideoFonts } from '../render/fonts.ts';
 import { fadeAt, type FrameStyle, type FrameText } from '../render/frame.ts';
 import { openImage, playVideo } from './back.ts';
 import { ExportError, toExportError, type ExportProblem } from './error.ts';
@@ -61,6 +61,7 @@ async function makeVideo(order: Order): Promise<Blob> {
   const encoder = await findEncoder(picture, careful ? ['prefer-software', 'no-preference'] : ['no-preference'], back?.kind === 'image' && !careful);
   if (!encoder) throw new ExportError('unsupported');
   await loadVideoFonts();
+  if (style.face.file) await addFont(style.face.file);
 
   const frames = framesIn(order.length, fps);
   const samples = (frames * RATE) / fps;

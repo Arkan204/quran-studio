@@ -167,20 +167,37 @@ async function tests({ page }) {
     const real = Date.now;
     const seen = [];
     for (const key of ['sound-old', 'sound-old.peaks', 'back-old']) await store.putBlob(key, small);
-    await store.tidy();
+    await store.tidy([]);
     seen.push(await files());
     await store.saveProject(sample('d', { sound: { ...sample('d').sound, blob: 'sound-old' } })); // undo brings one back
     Date.now = () => real() + 23 * 3600e3;
-    await store.tidy();
+    await store.tidy([]);
     seen.push(await files());
     Date.now = () => real() + 25 * 3600e3;
-    await store.tidy();
+    await store.tidy([]);
     seen.push(await files());
     Date.now = real;
     return seen;
   });
   const all = 'back-old sound-ab sound-ab.peaks sound-old sound-old.peaks';
   check('files that nobody uses go after a day, not before, and never one that is used', swept[0] === all && swept[1] === all && swept[2] === 'sound-ab sound-ab.peaks sound-old sound-old.peaks', swept.join(' | '));
+
+  const fonts = await page.evaluate(async () => {
+    const real = Date.now;
+    const later = async (days, list) => {
+      Date.now = () => real() + days * 25 * 3600e3;
+      await store.tidy(list);
+      Date.now = real;
+      return (await files()).split(' ').filter((key) => key.startsWith('font-')).join(' ');
+    };
+    for (const key of ['font-list', 'font-video', 'font-nobody']) await store.putBlob(key, new Blob(['x']));
+    await store.saveProject(sample('e', { font: { id: 'font-video', name: 'x' } }));
+    const list = [{ id: 'font-list', name: 'x' }];
+    const seen = [await later(0, list), await later(1, list)];
+    await store.deleteProject('e');
+    return [...seen, await later(1, list), await later(2, list), await later(3, []), await later(4, [])];
+  });
+  check('an own font stays as long as it is in the list or in a video, and then for a day', fonts.join(' | ') === 'font-list font-nobody font-video | font-list font-video | font-list font-video | font-list | font-list | ', fonts.join(' | '));
 
   const devtools = await page.createCDPSession();
   await devtools.send('Storage.clearDataForOrigin', { origin, storageTypes: 'indexeddb' });

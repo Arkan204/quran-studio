@@ -9,6 +9,7 @@
   import type { Studio } from '../lib/studio.svelte';
   import type { Reciter } from '../lib/types';
   import { language } from '../lib/words.svelte';
+  import { closesWith } from '../ui/closing';
   import { keepKeyboard } from '../ui/focus';
   import Icon from '../ui/Icon.svelte';
   import type { IconName } from '../ui/icons';
@@ -42,13 +43,7 @@
     sheet?.querySelector('.arabic .sizes')?.scrollIntoView({ block: 'nearest' });
   }
 
-  // On Android the back button then closes the sheet and not the whole video. Safari does not know it.
-  $effect(() => {
-    if (!tool || !('CloseWatcher' in window)) return;
-    const watcher = new (window.CloseWatcher as new () => EventTarget & { destroy: () => void })();
-    watcher.addEventListener('close', () => (tool = null));
-    return () => watcher.destroy();
-  });
+  $effect(() => (tool ? closesWith(() => (tool = null)) : undefined));
 </script>
 
 {#snippet action(icon: IconName, name: string, run: () => void, disabled = false)}
@@ -141,7 +136,7 @@
   .sheet-head button { height: 44px; min-width: 44px; padding: 0 12px; display: flex; align-items: center; justify-content: center; gap: 7px; border-radius: var(--r-m); font-weight: 700; }
   .sheet-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   .sheet-body :global(.inspector) { flex: 1; border: 0; }
-  .sheet-body :global(.tiles) { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+  .sheet-body :global(.tiles) { min-height: 64px; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
   /* The verse stands in the picture above, so here the field for the meaning comes first. */
   .sheet-body :global(.title h2) { display: none; }
   .sheet-body :global(.meaning) { order: 1; }

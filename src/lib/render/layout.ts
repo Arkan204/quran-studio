@@ -44,7 +44,8 @@ type Blocks = Pick<Page, 'arabic' | 'tafsir'>;
 
 /** Line height and the baseline inside a line, in font sizes. The baselines follow from the ascent and descent in the font files. */
 const ARABIC = { line: 1.8, base: 1.193 };
-const TAFSIR = { line: 1.6, base: 1.118 };
+/** For Noto Sans Arabic. Another font of the meaning can need higher lines, see `Face` in fonts.ts. */
+export const TAFSIR = { line: 1.6, base: 1.118 };
 
 // Everything from here to STEP is in percent of the picture's width, except for `top` and `bottom`.
 
@@ -101,14 +102,15 @@ const pick = (sizes: [upTo: number, size: number][], length: number): number => 
 /**
  * Puts the text on the page. Both texts shrink together until they fit, and nothing is ever left out. `own` makes one of
  * them smaller or larger than that. The other one stays as it is, so a larger text gives way until there is room for it.
+ * `line` is the line height of the Kurdish text.
  */
-export function layOut(format: Format, arabic: Row[], tafsir: Row[], wanted: Sizes, own: Sizes = { arabic: 1, tafsir: 1 }): Page {
+export function layOut(format: Format, arabic: Row[], tafsir: Row[], wanted: Sizes, own: Sizes = { arabic: 1, tafsir: 1 }, line = TAFSIR.line): Page {
   const unit = (SIZE[format][0] / 100) * ROOM[format].scale;
   // Whoever chose a small size wants it small, so that is not the program's fault.
   const least = { arabic: Math.min(wanted.arabic, LEAST.arabic * unit), tafsir: Math.min(wanted.tafsir, LEAST.tafsir * unit) };
-  const { page: usual, below } = shrink(format, arabic, tafsir, wanted, least);
+  const { page: usual, below } = shrink(format, arabic, tafsir, wanted, least, line);
   for (let real = own; ; ) {
-    const page = tryPage(format, arabic, tafsir, { arabic: usual.arabic.size * real.arabic, tafsir: usual.tafsir.size * real.tafsir });
+    const page = tryPage(format, arabic, tafsir, { arabic: usual.arabic.size * real.arabic, tafsir: usual.tafsir.size * real.tafsir }, line);
     const less = { arabic: giveWay(arabic, real.arabic), tafsir: giveWay(tafsir, real.tafsir) };
     if (page || (less.arabic === real.arabic && less.tafsir === real.tafsir)) return { ...(page ?? usual), own: real, readable: !below };
     real = less;
@@ -144,9 +146,9 @@ export function roomFor(now: Sizes, which: keyof Sizes, to: number, real: (own: 
 }
 
 /** Makes both texts smaller until they fit, but none smaller than `least`, or `below` that when there is no other way. */
-function shrink(format: Format, arabic: Row[], tafsir: Row[], size: Sizes, least: Sizes): { page: Blocks; below: boolean } {
+function shrink(format: Format, arabic: Row[], tafsir: Row[], size: Sizes, least: Sizes, line: number): { page: Blocks; below: boolean } {
   for (let below = false; ; size = smaller(size, least)) {
-    const page = tryPage(format, arabic, tafsir, size);
+    const page = tryPage(format, arabic, tafsir, size, line);
     if (page) return { page, below };
     if (size.arabic === least.arabic && size.tafsir === least.tafsir) [below, least] = [true, { arabic: 0, tafsir: 0 }];
   }
@@ -158,7 +160,7 @@ const smaller = (size: Sizes, least: Sizes): Sizes => ({
 });
 
 /** The page with these font sizes, or null when the text does not fit. */
-function tryPage(format: Format, arabic: Row[], tafsir: Row[], size: Sizes): Blocks | null {
+function tryPage(format: Format, arabic: Row[], tafsir: Row[], size: Sizes, line: number): Blocks | null {
   const [width, height] = SIZE[format];
   const { side, top, bottom } = ROOM[format];
   const unit = width / 100;
@@ -168,7 +170,7 @@ function tryPage(format: Format, arabic: Row[], tafsir: Row[], size: Sizes): Blo
   const tooWide = upper.some((line) => line.width * size.arabic > column) || lower.some((line) => line.width * size.tafsir > column);
 
   const upperHeight = upper.length * ARABIC.line * size.arabic;
-  const lowerHeight = lower.length * TAFSIR.line * size.tafsir;
+  const lowerHeight = lower.length * line * size.tafsir;
   const gap = upper.length && lower.length ? GAP * unit : 0;
   const whole = upperHeight + gap + lowerHeight;
   if (tooWide || whole > height * (1 - top - bottom)) return null;
@@ -177,7 +179,7 @@ function tryPage(format: Format, arabic: Row[], tafsir: Row[], size: Sizes): Blo
   const start = Math.max(height * top, Math.min(middle - whole / 2, height * (1 - bottom) - whole));
   return {
     arabic: place(upper, size.arabic, start, ARABIC),
-    tafsir: place(lower, size.tafsir, start + upperHeight + gap, TAFSIR)
+    tafsir: place(lower, size.tafsir, start + upperHeight + gap, { ...TAFSIR, line })
   };
 }
 

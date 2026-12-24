@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Backdrop } from '../lib/backdrop.svelte';
+  import { faceOf } from '../lib/fonts.svelte';
   import { fadeAt, styleOf, textOf } from '../lib/render/frame';
   import type { Studio } from '../lib/studio.svelte';
   import { language } from '../lib/words.svelte';
@@ -9,7 +10,7 @@
   let { studio, backdrop }: { studio: Studio; backdrop: Backdrop } = $props();
   const { t } = $derived(language);
 
-  const style = $derived(styleOf(studio.project));
+  const style = $derived(styleOf(studio.project, faceOf(studio.project.font)));
   const ratio = $derived({ tall: 9 / 16, square: 1, wide: 16 / 9 }[studio.project.format]);
   // Standing still, the text is always fully visible, so there is something to look at and to edit.
   const alpha = $derived(studio.playing ? fadeAt(studio.clip, studio.time) : 1);

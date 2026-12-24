@@ -22,8 +22,9 @@ export function roving(list: HTMLElement): () => void {
 }
 
 /**
- * Brings a row into the middle of its list, unless all of it is already seen. A row that was never on the screen has a
- * guessed height until it is drawn, so the place is checked again in the next two pictures. Meant to be returned by an effect.
+ * Brings a row into the middle of its list. One that is partly seen moves only as far as it must, so that a double click does not
+ * hit another row. A row that was never on the screen has a guessed height until it is drawn, so the place is checked again in
+ * the next two pictures. Meant to be returned by an effect.
  */
 export function reveal(list: HTMLElement, find: () => Element | null | undefined): () => void {
   let left = 3;
@@ -31,7 +32,10 @@ export function reveal(list: HTMLElement, find: () => Element | null | undefined
   const look = (): void => {
     const row = find()?.getBoundingClientRect();
     const room = list.getBoundingClientRect();
-    if (row && (row.top < room.top || row.bottom > room.bottom)) find()?.scrollIntoView({ block: row.height > room.height ? 'start' : 'center', behavior: 'instant' });
+    if (row && (row.top < room.top || row.bottom > room.bottom)) {
+      const partly = row.top < room.bottom && row.bottom > room.top;
+      find()?.scrollIntoView({ block: row.height > room.height ? 'start' : partly ? 'nearest' : 'center', behavior: 'instant' });
+    }
     if (--left > 0) frame = requestAnimationFrame(look);
   };
   look();

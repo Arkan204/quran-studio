@@ -74,7 +74,7 @@ export function soundOf(voice: Reciter | File, length: number, blob: string): Pr
 export async function makeProject(choice: Choice, onstep: (step: Step) => void, signal: AbortSignal, before: Before | null = null): Promise<Project> {
   const [text, { blob, length, peaks, timings, unsure }] = await Promise.all([loadText(choice.surah), loadVoice(choice, onstep, signal, before)]);
   const old = before?.project;
-  const { look, format, arabic, tafsir, showTafsir, showNumbers } = old ?? loadPrefs();
+  const { look, format, arabic, tafsir, showTafsir, showNumbers, font } = old ?? loadPrefs();
   const same = old?.surah === choice.surah ? old : null;
   const made = doubt(same ? retime(same.clips, text, timings, format, peaks) : makeClips(text, timings, format, peaks), unsure);
   const id = crypto.randomUUID();
@@ -94,6 +94,7 @@ export async function makeProject(choice: Choice, onstep: (step: Step) => void, 
     tafsir,
     showTafsir,
     showNumbers,
+    font: font ?? null,
     format,
     back: old?.back ?? null
   };

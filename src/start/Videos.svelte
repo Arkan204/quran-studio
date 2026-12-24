@@ -2,6 +2,7 @@
   import { smallPicture } from '../lib/backdrop.svelte';
   import { loadText } from '../lib/data';
   import { messageOf } from '../lib/errors';
+  import { faceOf } from '../lib/fonts.svelte';
   import { styleOf, textOf } from '../lib/render/frame';
   import { copyProject, deleteProject, listProjects } from '../lib/store';
   import { tell } from '../lib/tabs';
@@ -89,7 +90,7 @@
         {:else}
           <button class="open" onclick={() => onopen(project)} aria-label={`${t.open}: ${language.join(nameOf(project), rangeOf(project))}`}>
             <span class="thumb"><span style:aspect-ratio={{ tall: '9 / 16', square: '1', wide: '16 / 9' }[project.format]} class={project.format}>
-              {#if text && clip}<Frame text={textOf(project, clip, text)} style={styleOf(picture ? project : { ...project, back: null })} back={picture} />{/if}
+              {#if text && clip}<Frame text={textOf(project, clip, text)} style={styleOf(picture ? project : { ...project, back: null }, faceOf(project.font))} back={picture} />{/if}
             </span></span>
             <b>{nameOf(project)}</b>
             <span class="info">{rangeOf(project)}</span>

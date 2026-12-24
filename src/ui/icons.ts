@@ -1,4 +1,5 @@
 import arrow from 'lucide-static/icons/arrow-left.svg?raw';
+import back from 'lucide-static/icons/arrow-right.svg?raw';
 import captions from 'lucide-static/icons/captions.svg?raw';
 import check from 'lucide-static/icons/check.svg?raw';
 import chevron from 'lucide-static/icons/chevron-down.svg?raw';
@@ -40,7 +41,7 @@ import zoomIn from 'lucide-static/icons/zoom-in.svg?raw';
 import zoomOut from 'lucide-static/icons/zoom-out.svg?raw';
 
 const files = {
-  arrow, captions, check, chevron, copy, download, eye, film, hand, image, keyboard, languages, larger, lock, maximize, merge, mic, minus, music, palette,
+  arrow, back, captions, check, chevron, copy, download, eye, film, hand, image, keyboard, languages, larger, lock, maximize, merge, mic, minus, music, palette,
   pause, play, plus, redo, repeat, reset, scissors, search, share, skipBack, skipForward, smaller, trash, undo, voice, volume, warning, x, zoomIn, zoomOut
 };
 

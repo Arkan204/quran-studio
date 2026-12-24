@@ -5,6 +5,7 @@
   import { makeClips, retime } from '../lib/edit';
   import { messageOf } from '../lib/errors';
   import type { Passage } from '../lib/ear';
+  import { faceOf } from '../lib/fonts.svelte';
   import { listening, makeProject, type Before, type Step } from '../lib/make';
   import type { Own } from '../lib/own';
   import { loadPrefs, savePrefs } from '../lib/prefs';
@@ -260,7 +261,7 @@
 
 {#snippet picture()}
   <div class="fit" style:--ratio={{ tall: 9 / 16, square: 1, wide: 16 / 9 }[look.format]}>
-    <div class="screen"><Frame text={preview} style={styleOf(look)} back={backdrop.source} beat={backdrop.beat} label={preview ? language.join(t.surahOf(language.name(surah)), versesOf({ first, last })) : ''} /></div>
+    <div class="screen"><Frame text={preview} style={styleOf(look, faceOf(look.font))} back={backdrop.source} beat={backdrop.beat} label={preview ? language.join(t.surahOf(language.name(surah)), versesOf({ first, last })) : ''} /></div>
   </div>
 {/snippet}
 

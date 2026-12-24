@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { fadeAt, partOf, styleOf, textOf } from '../src/lib/render/frame.ts';
-import { FontError, KURDISH_FONT, needFonts } from '../src/lib/render/fonts.ts';
+import { drawable, FontError, mainFace, needFonts, type Face } from '../src/lib/render/fonts.ts';
 import { balance, layOut, piecesOf, roomFor, SIZE, stepFrom, wantedSizes, type Page, type Row } from '../src/lib/render/layout.ts';
 import { lookOf, LOOKS } from '../src/lib/render/looks.ts';
 import { Recent } from '../src/lib/render/recent.ts';
@@ -77,6 +77,18 @@ describe('the lines of a screen', () => {
     expect(apart.tafsir.lines.map((line) => line.text)).toEqual(['یەک', '', 'دوو سێ']);
     const [first, , last] = apart.tafsir.lines;
     expect(last!.y - first!.y).toBeCloseTo(2 * 1.6 * apart.tafsir.size, 6);
+  });
+
+  it('are farther apart in a font that needs it, and the text still has room', () => {
+    const rows = [rowOf(shortOf(bakara, 282).slice(0, 400).split(' '), 0.42)];
+    for (const format of FORMATS) {
+      const wanted = wantedSizes(format, 0, 400, zoom);
+      const [usual, high] = [1.6, 1.9].map((line) => layOut(format, [], rows, wanted, undefined, line).tafsir);
+      expect(usual).toEqual(layOut(format, [], rows, wanted).tafsir);
+      expect(high!.lines[1]!.y - high!.lines[0]!.y).toBeCloseTo(1.9 * high!.size, 6);
+      expect(high!.lines.map(({ text }) => text).join(' ')).toBe(rows[0]!.pieces.join(' '));
+      expect(high!.lines.length * 1.9 * high!.size).toBeLessThanOrEqual(SIZE[format][1] * (format === 'tall' ? 0.69 : 0.84));
+    }
   });
 });
 
@@ -328,11 +340,13 @@ describe('textOf', () => {
     for (const nothing of ['', ' ', '\n']) expect(drawn(nothing)).toBe('');
   });
 
-  it('changes nothing else in the meaning: only an own font gets no vowel signs', () => {
-    const drawn = (text: string) => textOf(shown, clipOf(duha, 1, { text }), duha).tafsir;
-    const own = KURDISH_FONT.includes('Own');
+  it('changes nothing else in the meaning, and a font without vowel signs only leaves these out', () => {
+    const [every, none] = [true, false].map((signs) => ({ ...mainFace(), signs })) as [Face, Face];
     for (const text of ['حەلاَڵ، ربّ', 'پێغەمبەر ﷺ فەرمووی… «بەڵێ»', ...bakara.tafsir.map(({ short }) => short)]) {
-      expect(drawn(text)).toBe(own ? text.replace(/[\u064b-\u0652\u0670]/g, '') : text);
+      const { tafsir } = textOf(shown, clipOf(duha, 1, { text }), duha);
+      expect(tafsir).toBe(text);
+      expect(drawable(tafsir, every)).toBe(text);
+      expect(drawable(tafsir, none)).toBe(text.replace(/[\u064b-\u0652\u0670]/g, ''));
     }
   });
 });
@@ -375,7 +389,8 @@ describe('looks', () => {
   it('give an unknown id the first look', () => {
     expect(lookOf('green').name).toBe('سەوز');
     expect(lookOf('something newer')).toBe(LOOKS[0]);
-    expect(styleOf({ look: 'black', format: 'wide', arabic: 1.1, tafsir: 0.9 })).toEqual({ format: 'wide', look: lookOf('black'), arabic: 1.1, tafsir: 0.9, dim: 0, place: 0.5 });
+    const face = mainFace();
+    expect(styleOf({ look: 'black', format: 'wide', arabic: 1.1, tafsir: 0.9 }, face)).toEqual({ format: 'wide', look: lookOf('black'), arabic: 1.1, tafsir: 0.9, face, dim: 0, place: 0.5 });
   });
 });
 

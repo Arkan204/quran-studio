@@ -16,10 +16,11 @@ const small = { size: 720, fps: 30 };
 /** Runs in the page: exports once and tells how it went. The finished video is sent here as `name`. `stopAt`: how far it may get. */
 async function exportOnce({ project, text, options, name, sound = 'sound', back = null, stopAt = 2 }) {
   const { exportVideo } = await import('/src/lib/export/index.ts');
+  const { openFont } = await import('/src/lib/fonts.svelte.ts');
   const given = async (file) => file && (await fetch(`/given/${file}`)).blob();
   const stop = new AbortController();
   const steps = [];
-  const job = { project, text, sound: await given(sound), back: await given(back), options };
+  const job = { project, text, sound: await given(sound), back: await given(back), face: await openFont(null), options };
   let began = performance.now();
   const progress = ({ done, stage }) => {
     steps.push([done, stage]);

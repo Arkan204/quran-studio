@@ -132,10 +132,11 @@ the Arabic text is not shown. Then name the folder in a file `.env.local`:
    meanings of this repository, ask the owner of the book first, name the book, too, and add the text of `licences/meanings.txt`
    there.
 4. For another language, change the words that the studio knows. They stand in `kurdish.ts`, `endings.ts`, `openings.ts`,
-   `pairs.ts` and `roots.ts` in `src/lib/edit` and say where a sentence may be divided. Check that the font of the video has all
-   your letters. The meaning is written from right to left. For a language that goes the other way, change `pen.direction` in
-   `src/lib/render/frame.ts` (the picture), and `dir="rtl"` and `lang="ckb"` at every meaning in `src/start` and `src/editor`
-   (the screens).
+   `pairs.ts` and `roots.ts` in `src/lib/edit` and say where a sentence may be divided. Write your letters into `LETTERS` in
+   `src/lib/render/fonts.ts`, and take the fonts that then get a warning sign in the list out of `GIVEN` in
+   `src/lib/fonts.svelte.ts`: with letters such as ê and ş only Noto Sans Arabic stays. The meaning is written from right to
+   left. For a language that goes the other way, change `pen.direction` in `src/lib/render/fonts.ts` (the picture), and
+   `dir="rtl"` and `lang="ckb"` at every meaning in `src/start` and `src/editor` (the screens).
 5. Run `npm run dev` and look at some short and some long verses, then run `npm run build`. The tests of this repository are made
    for its own texts: `npm test` does not read your folder, and some browser tests fail with sentences of another length.
 
@@ -143,11 +144,19 @@ Please only publish texts that you may share.
 
 ### Another font for the meaning
 
-Put one font file (`.woff2`, `.ttf` or `.otf`) into the folder `src/fonts/own`, and build the site again. The meaning on the videos
-is then drawn with it. Signs that it lacks, for example ﷺ, still come from Noto Sans Arabic, and vowel signs are left out,
-because many Kurdish fonts have none. Git ignores this folder: a font that you may use is not always one that you may give to
-others. If the font has terms, put them beside it as a `.txt` file: the site shows them in `licences.txt`. A website sends the font
-file to every visitor, so ask its owner first whether you may do that.
+In the studio everybody can choose a font for their own videos. Which one is the usual one, you decide: put one font file
+(`.woff2`, `.ttf` or `.otf`) into the folder `src/fonts/own`, and build the site again. The list then begins with it, under the name
+of its file, and it draws the meaning in every video for which nobody chose another one. Signs that it lacks, for example ﷺ, still
+come from Noto Sans Arabic, and vowel signs are left out, because many Kurdish fonts have none.
+
+Git ignores this folder: a font that you may use is not always one that you may give to others. If the font has terms, put them
+beside it as a `.txt` file: the site shows them in `licences.txt`. A website sends the font file to every visitor, so ask its owner
+first whether you may do that.
+
+To offer one more font in the list, put its bold weight into `src/fonts` and add it to `GIVEN` in `src/lib/fonts.svelte.ts`, to
+[CREDITS.md](../CREDITS.md) and to a file in `licences`. It needs all Kurdish letters, and terms that let everybody give it to others.
+The app itself finds out how large its letters look and how far apart its lines must be. `npm run test:browser picture` draws every
+font of the list and looks for lines that touch each other.
 
 ### Two studios on one address
 

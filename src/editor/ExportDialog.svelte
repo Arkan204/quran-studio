@@ -2,6 +2,7 @@
   import type { Backdrop } from '../lib/backdrop.svelte';
   import { messageOf } from '../lib/errors';
   import { canExport, exportVideo, fileName } from '../lib/export';
+  import { faceOf, openFont } from '../lib/fonts.svelte';
   import { loadPrefs, savePrefs } from '../lib/prefs';
   import { drawFrame, SIZE, styleOf, textOf } from '../lib/render/frame';
   import { getBlob } from '../lib/store';
@@ -70,7 +71,7 @@
   /** The first part with its whole text. The video itself begins without any, so it would look empty until somebody plays it. */
   async function coverOf({ project, text }: Pick<Studio, 'project' | 'text'>): Promise<string> {
     const canvas = new OffscreenCanvas(width, height);
-    drawFrame(canvas.getContext('2d')!, width, height, textOf(project, project.clips[0]!, text), styleOf(project), 1, backdrop.source ?? undefined);
+    drawFrame(canvas.getContext('2d')!, width, height, textOf(project, project.clips[0]!, text), styleOf(project, faceOf(project.font)), 1, backdrop.source ?? undefined);
     return URL.createObjectURL(await canvas.convertToBlob());
   }
 
@@ -99,8 +100,11 @@
     };
     try {
       const { project, text, sound } = studio;
+      const { signal } = stop;
+      const cancelled = new Promise<never>((_, fail) => (signal.onabort = fail));
+      const face = await Promise.race([openFont(project.font), cancelled]);
       const back = project.back ? await getBlob(project.back.blob) : null;
-      const blob = await exportVideo({ project, text, sound, back: back ?? null, options: { size, fps } }, report, stop.signal);
+      const blob = await exportVideo({ project, text, sound, back: back ?? null, face, options: { size, fps } }, report, signal);
       cover = await coverOf({ project, text }).catch(() => ''); // a finished video is never lost for want of a picture
       video = new File([blob], fileName(project, language.name(studio.surah), voiceOf(project, reciters)), { type: 'video/mp4' });
       url = URL.createObjectURL(video);

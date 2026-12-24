@@ -1,42 +1,75 @@
 import hafs from '../../fonts/Hafs.ttf?url';
-import kurdish from '../../fonts/noto-sans-arabic-bold.woff2?url';
+import noto from '../../fonts/noto-sans-arabic-bold.woff2?url';
+import { TAFSIR } from './layout.ts';
 
-/** Another font for the meaning, for a site of your own: the file in src/fonts/own, see docs/data.md. This repository has none. */
-const [own] = Object.values(import.meta.glob<string>('../../fonts/own/*.{woff2,ttf,otf}', { query: '?url', import: 'default', eager: true, caseSensitive: false }));
+/** Another main font for the meaning, for a site of your own: the file in src/fonts/own, see docs/data.md. This repository has none. */
+const [own] = Object.entries(import.meta.glob<string>('../../fonts/own/*.{woff2,ttf,otf}', { query: '?url', import: 'default', eager: true, caseSensitive: false }));
+
+/** What that font is called: its file name. Null where the main font is Noto Sans Arabic. */
+export const OWN_MAIN = own ? own[0].replace(/^.*\/|\.\w+$/g, '') : null;
 
 /** Own names, so a font of the page with the same name can never slip into the video. */
-const FILES = { 'Video Hafs': hafs, 'Video Kurdish': kurdish, ...(own && { 'Video Own': own }) };
-
-/** For the canvas, behind the size. Signs that an own font lacks, for example ﷺ, come from the other one. */
+const FILES = { 'Video Hafs': hafs, 'Video Kurdish': noto, ...(own && { 'Video Own': own[1] }) };
+const NOTO = '"Video Kurdish"';
 export const ARABIC_FONT = '"Video Hafs"';
-export const KURDISH_FONT = own ? '"Video Own", "Video Kurdish"' : '"Video Kurdish"';
+
+/** A font for the meaning, ready to draw with. Plain data, so that a worker can draw exactly the same. */
+export interface Face {
+  /** For the canvas, behind the size. Signs that the font lacks, for example ﷺ, come from Noto Sans Arabic. */
+  family: string;
+  /** How much larger the canvas has to write it. Nearly always 1, see `openFace`. */
+  zoom: number;
+  /** The height of its lines, in font sizes. */
+  line: number;
+  /** How far down its letters move in them: layout.ts has the baseline of Noto Sans Arabic. */
+  lower: number;
+  /** False when the words are drawn without vowel signs, see `drawable`. */
+  signs: boolean;
+  /** The file of a font that somebody has chosen, for the worker. The main font is in every video. */
+  file?: { name: string; blob: Blob; size: number };
+}
+
+let main: Face = { family: own ? `"Video Own", ${NOTO}` : NOTO, zoom: 1, line: TAFSIR.line, lower: 0, signs: !own };
+
+/** The font of the meaning where nobody has chosen another one. */
+export const mainFace = (): Face => main;
+
+const VOWEL_SIGNS = '\u064b\u064c\u064d\u064e\u064f\u0650\u0651\u0652\u0670';
+const ANY_SIGN = new RegExp(`[${VOWEL_SIGNS}]`, 'g');
 
 /**
  * Many Kurdish fonts have no vowel signs. The browser would take every letter that carries one from the other font, in the
- * middle of the word, so with an own font the words are drawn without them.
+ * middle of the word, so with such a font the words are drawn without them.
  */
-export const drawable = (text: string): string => (own ? text.replace(/[\u064b-\u0652\u0670]/g, '') : text);
+export const drawable = (text: string, { signs }: Face): string => (signs ? text : text.replace(ANY_SIGN, ''));
 
-/** `code` is `load` when a font file could not be read, and `early` when something was drawn before the fonts were there. */
+/**
+ * load: a font did not arrive. early: something was drawn before the fonts were there. broken: a person's own file is not a
+ * font. letters: it is one, but it lacks Kurdish letters. lost: it is no longer on this device.
+ */
+export type FontProblem = 'load' | 'early' | 'broken' | 'letters' | 'lost';
+
 export class FontError extends Error {
-  constructor(readonly code: 'load' | 'early', cause?: unknown) {
-    super(code === 'load' ? 'The fonts of the video could not be loaded.' : 'The fonts of the video are not loaded yet.', { cause });
-    this.name = 'FontError';
+  override readonly name = 'FontError';
+
+  constructor(
+    readonly code: FontProblem,
+    options?: ErrorOptions,
+    /** The letters that the font lacks. */
+    readonly letters: string[] = []
+  ) {
+    super(`Font: ${code}`, options);
   }
 }
 
 let loading: Promise<void> | null = null;
 let ready = false;
 
-/** How far down the lines of the meaning move for an own font, in font sizes: layout.ts knows the height of the other one. */
-let lower = 0;
-export const kurdishLower = (): number => lower;
-
-/** Loads the fonts of the video once, in a window or in a worker. After a failure the next call tries again. */
+/** Loads the fonts that every video needs once, in a window or in a worker. After a failure the next call tries again. */
 export function loadVideoFonts(): Promise<void> {
-  loading ??= load().catch((error: unknown) => {
+  loading ??= load().catch((cause: unknown) => {
     loading = null;
-    throw new FontError('load', error);
+    throw new FontError('load', { cause });
   });
   return loading;
 }
@@ -46,21 +79,130 @@ export function needFonts(): void {
   if (!ready) throw new FontError('early');
 }
 
+/** A worker has no document; there the fonts belong to the worker itself. */
+const shelf = (): FontFaceSet => ('document' in globalThis ? document : (globalThis as unknown as FontFaceSource)).fonts;
+
 async function load(): Promise<void> {
-  const faces = Object.entries(FILES).map(([name, url]) => new FontFace(name, `url("${url}")`));
-  await Promise.all(faces.map((face) => face.load()));
-  // A worker has no document; there the fonts belong to the worker itself.
-  const { fonts } = 'document' in globalThis ? document : (globalThis as unknown as FontFaceSource);
-  for (const face of faces) fonts.add(face);
-  if (own) lower = Math.round((middleOf('Video Own') - middleOf('Video Kurdish')) * 1000) / 1000;
+  const fonts = Object.entries(FILES).map(([name, url]) => new FontFace(name, `url("${url}")`));
+  await Promise.all(fonts.map((font) => font.load()));
+  for (const font of fonts) shelf().add(font);
+  if (own) main = { ...main, lower: thousandths(middleOf(measure('', '"Video Own"'), 'fontBoundingBox') - middleOf(measure('', NOTO), 'fontBoundingBox')) };
   ready = true;
 }
 
-/** How far the middle of the letters is above their baseline, in font sizes. */
-function middleOf(name: string): number {
-  const size = 2048; // so large that it does not matter when the browser rounds the heights
-  const pen = new OffscreenCanvas(1, 1).getContext('2d')!;
-  pen.font = `${size}px "${name}"`;
-  const { fontBoundingBoxAscent: above, fontBoundingBoxDescent: below } = pen.measureText('');
-  return (above - below) / 2 / size;
+/**
+ * A canvas in normal memory: then the letters are drawn by the same code in the preview and in the video, and they are
+ * still there when the graphics card is reset.
+ */
+export function newPen(width: number, height: number): { canvas: OffscreenCanvas; pen: OffscreenCanvasRenderingContext2D } {
+  const canvas = new OffscreenCanvas(width, height);
+  const pen = canvas.getContext('2d', { willReadFrequently: true });
+  if (!pen) throw new Error('The browser gives no canvas to draw on.');
+  pen.direction = 'rtl';
+  // Some fonts have other letters for Kurdish. The window would take its language from the page, and a worker has none.
+  Object.assign(pen, { lang: 'und' }); // the types do not know it yet
+  pen.textAlign = 'center';
+  pen.textRendering = 'geometricPrecision'; // letters that keep their exact width at every size
+  return { canvas, pen };
+}
+
+// Fonts that a person can choose
+
+const LETTERS = [...'ئابپتجچحخدرڕزژسشعغفڤقکگلڵمنهەوۆیێ'];
+/** Shows how large the letters of a font look. */
+const SAMPLE = 'تەفسیری قورئانی پیرۆز بە زمانی کوردی';
+/** Words from the meanings that go very high or very low in some font. */
+const TALL = 'الله بەڵام گەڵ کچی هیچ نوح گومڕا دین';
+/** The lines of a font with such words are farther apart, but with more than this they no longer look like one text. */
+const MOST_LINE = 1.9;
+/** In percent. Outside of this, a font is not made for reading, or what it says about itself is wrong. */
+const SIZES = { least: 40, most: 250 };
+
+/** From here on the canvas knows the font. `size` in percent makes it larger or smaller, but not the signs that come from another one. */
+export async function addFont({ name, blob, size }: NonNullable<Face['file']>): Promise<FontFace> {
+  try {
+    const font = new FontFace(name, await blob.arrayBuffer(), { sizeAdjust: `${size}%` } as FontFaceDescriptors);
+    await font.load();
+    shelf().add(font);
+    return font;
+  } catch (cause) {
+    throw new FontError('broken', { cause });
+  }
+}
+
+/**
+ * Opens a font file for the meaning. Some fonts draw their letters twice as large as others at the same size, so it gets the size
+ * at which they look as large as the ones of the main font. Its lines stand at the same height on the page, and so far apart
+ * that they do not touch each other.
+ */
+export async function openFace(name: string, blob: Blob): Promise<Face> {
+  await loadVideoFonts();
+  const trial = await addFont({ name: `${name} trial`, blob, size: 100 });
+  const alone = `"${name} trial"`;
+  const letters = LETTERS.filter((letter) => lacks(alone, letter));
+  const signs = ![...VOWEL_SIGNS].some((sign) => lacks(alone, `ب${sign}`));
+  const size = Math.min(SIZES.most, Math.max(SIZES.least, Math.round((100 * looks(main.family)) / looks(alone)))) || 100;
+  shelf().delete(trial);
+  if (letters.length > 0) throw new FontError('letters', undefined, letters);
+
+  const file = { name, blob, size };
+  // Safari 16 opens every font in its own size, so there the canvas makes the letters larger, and signs from another font with them.
+  const zoom = 'sizeAdjust' in (await addFont(file)) ? 1 : size / 100;
+  const family = `"${name}", ${NOTO}`;
+  const [middle, usual] = [measure(SAMPLE, family, zoom), measure(SAMPLE, main.family)].map((text) => middleOf(text, 'actualBoundingBox')) as [number, number];
+  const { actualBoundingBoxAscent: up, actualBoundingBoxDescent: down } = measure(TALL, family, zoom);
+  const line = Math.min(MOST_LINE, Math.max(TAFSIR.line, thousandths((up + down) / LARGE)));
+  return { family, zoom, line, lower: thousandths(main.lower + middle - usual + (line - TAFSIR.line) / 2), signs, file };
+}
+
+const thousandths = (value: number): number => Math.round(value * 1000) / 1000;
+
+/** So large that it does not matter when the browser rounds the heights. */
+const LARGE = 2048;
+
+/** The answer is in pixels at the font size LARGE. */
+function measure(text: string, family: string, zoom = 1): TextMetrics {
+  const { pen } = newPen(1, 1);
+  pen.textRendering = 'auto'; // with the exact kerning, Aref Ruqaa would get so large that its lines touch each other
+  pen.font = `${LARGE * zoom}px ${family}`;
+  return pen.measureText(text);
+}
+
+/** How far the middle of a box is above the baseline, in font sizes: of the box of the whole font, or of the ink of a text. */
+const middleOf = (text: TextMetrics, box: 'fontBoundingBox' | 'actualBoundingBox'): number => (text[`${box}Ascent`] - text[`${box}Descent`]) / 2 / LARGE;
+
+/** How large the letters of a font look: how wide a text is, and how high its letters stand. */
+function looks(family: string): number {
+  const height = (letter: string): number => measure(letter, family).actualBoundingBoxAscent;
+  return Math.sqrt(measure(SAMPLE, family).width * Math.sqrt(height('ە') * height('ا')));
+}
+
+/** What a text measures, to compare it with another one. */
+function boxOf(text: string, family: string, zoom = 1): string {
+  const { width, actualBoundingBoxAscent: up, actualBoundingBoxDescent: down } = measure(text, family, zoom);
+  return `${width} ${up} ${down}`;
+}
+
+/** True when a font cannot draw a text alone. Then the browser takes some of it from the font behind, so it looks different behind another one. */
+const lacks = (family: string, text: string): boolean => boxOf(text, `${family}, ${NOTO}`) !== boxOf(text, `${family}, ${ARABIC_FONT}`);
+
+/** Letters without their mark and with it. Some fonts leave the mark out. */
+const PAIRS = ['رڕ', 'لڵ', 'یێ', 'یئ', 'فڤ', 'کگ', 'جچ'];
+const PLACES = ['-', '-ب', 'ب-', 'ب-ب'];
+
+/** The letters that a font draws like another one, alone or somewhere in a word. There a word would turn into another word. */
+export function unmarked({ family, zoom }: Face): string[] {
+  const inkOf = (text: string): Uint8ClampedArray => {
+    const { pen } = newPen(400, 400);
+    pen.font = `${80 * zoom}px ${family}`;
+    pen.fillText(text, 200, 250);
+    return pen.getImageData(0, 0, 400, 400).data;
+  };
+  const alike = (one: string, other: string): boolean => {
+    if (boxOf(one, family, zoom) !== boxOf(other, family, zoom)) return false;
+    const ink = inkOf(other);
+    return inkOf(one).every((value, k) => value === ink[k]);
+  };
+  const letters = PAIRS.map((pair) => [...pair] as [string, string]);
+  return letters.filter(([plain, marked]) => PLACES.some((place) => alike(place.replace('-', plain), place.replace('-', marked)))).map(([, marked]) => marked);
 }

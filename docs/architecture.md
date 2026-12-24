@@ -59,10 +59,11 @@ These are the promises that the studio makes. A change that breaks one of them i
 | `lib/sound/` | Loads recitations (`recite.ts`), reads MP3 frames (`mp3.ts`, `track.ts`), times (`times.ts`), loudness and pauses (`listen.ts`, `pauses.ts`), plays (`player.ts`), guesses times from pauses when nothing else is possible (`guess.ts`) |
 | `lib/ear/` | Recognises verses in a sound with a small neural network, in a worker |
 | `lib/edit/` | Pure functions on lists of parts: the first cut and what a new video keeps from the open one (`make.ts`), where a verse and its meaning are divided (`stops.ts`, `kurdish.ts` and `match.ts`; `known.ts` for the few places that stand in the data), all changes (`change.ts`), the text at the cursor (`part.ts`). When nothing changes they return the same list |
-| `lib/render/` | Draws one picture of the video: `drawFrame` in `frame.ts`, the lines in `layout.ts`, the looks in `looks.ts`, the fonts in `fonts.ts` |
+| `lib/render/` | Draws one picture of the video: `drawFrame` in `frame.ts`, the lines in `layout.ts`, the looks in `looks.ts`, the fonts in `fonts.ts`, which also measures how large a font looks |
 | `lib/export/` | Makes the MP4 in a worker. The sound is brought to -16 LUFS there; the preview is not |
 | `lib/sample.svelte.ts` | Lets a reciter be heard in the list |
 | `lib/backdrop.svelte.ts` | The person's own picture or video behind the text |
+| `lib/fonts.svelte.ts` | The fonts to choose from for the meaning, and the person's own ones. Each is loaded when somebody sees it |
 | `lib/store.ts`, `lib/peaks.ts`, `lib/prefs.ts`, `lib/tabs.ts` | Keep everything on the device, and keep two tabs with the same video in step |
 | `lib/errors.ts` | What the person reads when something went wrong |
 | `public/sw.js` | Keeps the site on the device for days without internet |

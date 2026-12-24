@@ -1,5 +1,5 @@
 import { NAME } from './name';
-import type { ExportOptions, Format } from './types';
+import type { ExportOptions, Font, Format } from './types';
 
 /** What the person chose last time, so the next video starts the same way. Saved projects never depend on it. */
 export interface Prefs {
@@ -12,6 +12,9 @@ export interface Prefs {
   tafsir: number;
   showTafsir: boolean;
   showNumbers: boolean;
+  font: Font | null;
+  /** The person's own fonts, so every video can have them. */
+  fonts: Font[];
   size: ExportOptions['size'];
   fps: ExportOptions['fps'];
 }
@@ -28,15 +31,19 @@ const START: Prefs = {
   tafsir: 1,
   showTafsir: true,
   showNumbers: true,
+  font: null,
+  fonts: [],
   size: 1080,
   fps: 30
 };
+
+const alike = (a: unknown, b: unknown): boolean => typeof a === typeof b && Array.isArray(a) === Array.isArray(b);
 
 export function loadPrefs(): Prefs {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(KEY) ?? 'null');
     if (typeof saved !== 'object' || saved === null) return { ...START };
-    const known = Object.entries(saved).filter(([key, value]) => key in START && typeof value === typeof START[key as keyof Prefs]);
+    const known = Object.entries(saved).filter(([key, value]) => key in START && alike(value, START[key as keyof Prefs]));
     return { ...START, ...Object.fromEntries(known) };
   } catch {
     return { ...START };

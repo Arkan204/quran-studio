@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick, type Snippet } from 'svelte';
+  import { faceOf } from '../lib/fonts.svelte';
   import { fits, resized, sizesOf, styleOf, textOf } from '../lib/render/frame';
   import type { Studio } from '../lib/studio.svelte';
   import type { Project, Sizes } from '../lib/types';
@@ -16,7 +17,7 @@
   const { t } = $derived(language);
   const clip = $derived(studio.clip);
   const shown = $derived(textOf(studio.project, clip, studio.text));
-  const style = $derived(styleOf(studio.project));
+  const style = $derived(styleOf(studio.project, faceOf(studio.project.font)));
   const size = $derived(sizesOf(shown, style));
   const crowded = $derived(!fits(shown, style));
   /** The verse is alone on the screen. */

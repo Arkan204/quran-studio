@@ -218,11 +218,12 @@ export class Studio {
     this.#saveSoon();
   }
 
-  /** Another look. The next video starts with the look that was used last. */
+  /** Another look. The next video starts with the look that was used last. Choosing what is chosen already is no step to undo. */
   restyle(patch: Partial<Project>, group = ''): void {
-    this.change(patch, group);
-    const { look, format, arabic, tafsir, showTafsir, showNumbers } = this.project;
-    savePrefs({ look, format, arabic, tafsir, showTafsir, showNumbers });
+    const now = Object.keys(patch).map((key) => this.project[key as keyof Project] ?? null);
+    if (JSON.stringify(now) !== JSON.stringify(Object.values(patch))) this.change(patch, group);
+    const { look, format, arabic, tafsir, showTafsir, showNumbers, font } = this.project;
+    savePrefs({ look, format, arabic, tafsir, showTafsir, showNumbers, font: font ?? null });
   }
 
   undo(): void {

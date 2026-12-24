@@ -7,6 +7,15 @@ const NAME = process.env.VITE_STORE ?? 'quran-studio';
 
 export const settle = (ms = 250) => new Promise((done) => setTimeout(done, ms));
 
+/** Asks until the answer is yes, and gives up after ten seconds: a borrowed machine needs longer than a laptop. */
+export async function soon(question) {
+  for (let left = 100; left > 0; left--) {
+    if (await question()) return true;
+    await settle(100);
+  }
+  return false;
+}
+
 /** The number in a text with Kurdish digits. */
 export const western = (value) => Number(value.replace(/[٠-٩]/g, (digit) => '٠١٢٣٤٥٦٧٨٩'.indexOf(digit)).replace(',', '.').replace(/[^\d.]/g, ''));
 

@@ -29,10 +29,10 @@ const given = {
 
 /** Milliseconds for a frame, with a text that is new and with one that was drawn before. */
 async function drawing({ project, text }) {
-  const { loadVideoFonts } = await import('/src/lib/render/fonts.ts');
+  const { loadVideoFonts, mainFace } = await import('/src/lib/render/fonts.ts');
   const { drawFrame, styleOf, textOf } = await import('/src/lib/render/frame.ts');
   await loadVideoFonts();
-  const style = styleOf(project);
+  const style = styleOf(project, mainFace());
   const texts = project.clips.map((clip) => textOf(project, clip, text));
   const time = (width, height, rounds) => {
     const pen = new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true });
@@ -46,8 +46,9 @@ async function drawing({ project, text }) {
 
 async function exporting({ project, text, back, options }) {
   const { canExport, exportVideo } = await import('/src/lib/export/index.ts');
+  const { openFont } = await import('/src/lib/fonts.svelte.ts');
   const given = async (file) => (await fetch(`/given/${file}`)).blob();
-  const job = { project, text, sound: await given('sound'), back: back ? await given(back) : null, options };
+  const job = { project, text, sound: await given('sound'), back: back ? await given(back) : null, face: await openFont(null), options };
   const { hardware } = await canExport(project.format, options);
   const began = performance.now();
   const video = await exportVideo(job, () => {}, new AbortController().signal);

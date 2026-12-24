@@ -1,6 +1,6 @@
 /**
  * The proof that a frame looks right, in a real Chrome: like the reference design, with the same lines at every size,
- * never outside the free area, never with an old text, and the same in a worker.
+ * never outside the free area, in every font of the app, never cut off, never with an old text, and the same in a worker.
  *
  * node tests/browser/picture.mjs [name of one case]
  */
@@ -13,19 +13,19 @@ const FORMATS = ['tall', 'square', 'wide'];
 
 /** Helpers that live in the page. */
 const inPage = `
-  const { KURDISH_FONT, loadVideoFonts } = await import('/src/lib/render/fonts.ts');
+  const { loadVideoFonts, mainFace } = await import('/src/lib/render/fonts.ts');
   const frame = await import('/src/lib/render/frame.ts');
   await loadVideoFonts();
-  document.documentElement.style.setProperty('--meaning', KURDISH_FONT); // also with a font in src/fonts/own
+  document.documentElement.style.setProperty('--meaning', mainFace().family); // also with a font in src/fonts/own
   const canvasOf = (width, height) => {
     const canvas = new OffscreenCanvas(width, height);
-    return { canvas, pen: canvas.getContext('2d', { willReadFrequently: true }), pixels() { return this.pen.getImageData(0, 0, width, height).data; } };
+    return { canvas, pen: Object.assign(canvas.getContext('2d', { willReadFrequently: true }), { lang: 'und' }), pixels() { return this.pen.getImageData(0, 0, width, height).data; } };
   };
-  /** One frame as pixels, in any width. */
+  /** One frame as pixels, in any width. A project can bring the opened font of its meaning as its face. */
   const shoot = (project, clip, text, width = frame.SIZE[project.format][0], back) => {
     const [w, h] = frame.SIZE[project.format];
     const one = canvasOf(width, Math.round((width * h) / w));
-    frame.drawFrame(one.pen, one.canvas.width, one.canvas.height, frame.textOf(project, clip, text), frame.styleOf(project), 1, back);
+    frame.drawFrame(one.pen, one.canvas.width, one.canvas.height, frame.textOf(project, clip, text), frame.styleOf(project, project.face ?? mainFace()), 1, back);
     return one;
   };
   /** What is written on every line of a frame, and where, in shares of the width. Listens to the canvas itself. */
@@ -35,7 +35,7 @@ const inPage = `
     const lines = [];
     pen.fillText = function (line, x, y) {
       const at = this.getTransform();
-      lines.push({ line, x: (x * at.a) / width, y: (y * at.d) / width, size: (parseFloat(this.font) * at.a) / width, verse: this.font.includes('Hafs') });
+      lines.push({ line, x: (x * at.a) / width, y: (y * at.d) / width, size: (parseFloat(this.font) * at.a) / width, font: this.font.replace(/^\\S+ /, ''), verse: this.font.includes('Hafs') });
       fillText.call(this, line, x, y);
     };
     shoot(project, clip, text, width);
@@ -73,7 +73,7 @@ const inPage = `
     }
     return box;
   };
-  Object.assign(globalThis, { frame, canvasOf, shoot, linesOf, linesOfPage, compare, inkOf });
+  Object.assign(globalThis, { frame, mainFace, canvasOf, shoot, linesOf, linesOfPage, compare, inkOf });
 `;
 
 /**
@@ -173,7 +173,7 @@ const CASES = {
           const peaks = { rate: 100, data: new Uint8Array(length * 100).fill(120), length };
           for (const clip of makeClips(texts[n], [{ ayah, from: 0, start: 0, end: length, words: null }], format, peaks)) {
             const project = { look: 'black', format, arabic: 1, tafsir: 1, showTafsir: true, showNumbers: true };
-            const [text, style] = [frame.textOf(project, clip, texts[n]), frame.styleOf(project)];
+            const [text, style] = [frame.textOf(project, clip, texts[n]), frame.styleOf(project, mainFace())];
             const data = shoot(project, clip, texts[n], width).pixels();
             const ink = inkOf(data, width);
             const box = frame.textBox(text, style, width, height, false);
@@ -193,6 +193,123 @@ const CASES = {
       check(`inside: ${wanted.size} longest verses and meanings, ${format}`, seen.screens > wanted.size && seen.outside.length === 0 && seen.cut.length === 0, `${seen.screens} screens, ${seen.outside.length} outside the free area, ${seen.cut.length} cut off, nearest to the edge ${(seen.sides * 100).toFixed(1)}% ${JSON.stringify([...seen.outside, ...seen.cut].slice(0, 3))}`);
       check(`inside: every screen can be read, ${format}`, seen.small.length === 0, `${seen.small.length} too small ${seen.small.slice(0, 5).join('; ')}`);
     }
+  },
+
+  /**
+   * Every font of the app, on screens with very high and very low words: its letters are as large as the usual ones, and no line
+   * touches another one. Only the two that are written like a calligrapher may do it once, with a few pixels: in the whole Quran
+   * that happens on one of 200 screens, and on one of ten when their lines are as close as the ones of the others.
+   */
+  async faces(page) {
+    const verses = [[2, 114], [3, 176], [7, 31], [8, 17], [9, 110], [11, 16], [18, 29], [24, 35], [26, 117], [31, 33], [37, 149], [39, 53], [93, 11], [103, 3], [112, 4]];
+    const texts = Object.fromEntries(verses.map(([n]) => [n, surahText(n)]));
+    for (const format of FORMATS) {
+      const seen = await page.evaluate(async ({ verses, texts, format }) => {
+        const { makeClips } = await import('/src/lib/edit');
+        const { FONTS, openFont } = await import('/src/lib/fonts.svelte.ts');
+        const [width, height] = frame.SIZE[format].map((side) => side / 2);
+        const free = format === 'tall' ? { side: 0.11, top: 0.08, bottom: 0.77 } : { side: 0.07, top: 0.08, bottom: 0.92 };
+        const out = [];
+        for (const font of FONTS) {
+          const face = await openFont(font);
+          const one = { font: font?.id ?? 'main', line: face.line, screens: 0, silent: 0, touching: [], outside: [], cut: [] };
+          for (const [n, ayah] of verses) {
+            const length = texts[n].verses[ayah - 1].words.length * 0.9;
+            const peaks = { rate: 100, data: new Uint8Array(length * 100).fill(120), length };
+            for (const clip of makeClips(texts[n], [{ ayah, from: 0, start: 0, end: length, words: null }], format, peaks)) {
+              const project = { look: 'black', format, arabic: 1, tafsir: 1, showTafsir: true, showNumbers: true, face };
+              const name = `${n}:${ayah} ${clip.spans[0].from}`;
+              one.screens++;
+              // Every line again, in red, green or blue, and never the same as the one above it. Where two of them meet, there are two colours.
+              const { pen } = canvasOf(width, height);
+              Object.assign(pen, { direction: 'rtl', textAlign: 'center', textRendering: 'geometricPrecision', fillStyle: '#000' });
+              pen.fillRect(0, 0, width, height);
+              pen.globalCompositeOperation = 'lighter';
+              const lines = linesOf(project, clip, texts[n], width);
+              if (!lines.some(({ font }) => font === face.family)) one.silent++;
+              for (const [k, { line, x, y, size, font }] of lines.entries()) {
+                pen.font = `${size * width}px ${font}`;
+                pen.fillStyle = ['#f00', '#0f0', '#00f'][k % 3];
+                pen.fillText(line, x * width, y * width);
+              }
+              const { data } = pen.getImageData(0, 0, width, height);
+              let both = 0;
+              for (let i = 0; i < data.length; i += 4) if ((data[i] > 90) + (data[i + 1] > 90) + (data[i + 2] > 90) > 1) both++;
+              if (both > 0) one.touching.push([name, both]);
+              const [ink, box, hair] = [inkOf(shoot(project, clip, texts[n], width).pixels(), width), frame.textBox(frame.textOf(project, clip, texts[n]), frame.styleOf(project, face), width, height, false), 0.015 * width];
+              if (ink.left < free.side * width - hair || ink.right > (1 - free.side) * width + hair || ink.top < free.top * height || ink.bottom > free.bottom * height) one.outside.push(name);
+              if (ink.left <= box.x || ink.top <= box.y || ink.right >= box.x + box.width - 1 || ink.bottom >= box.y + box.height - 1) one.cut.push(name);
+            }
+          }
+          // How wide a sentence is and how high it stands, with other words than the ones by which the app finds that out.
+          const sentence = 'ئەی باوەڕداران لە خودا بترسن و ڕاستگۆ بن';
+          const { pen } = canvasOf(1, 1);
+          Object.assign(pen, { font: `100px ${face.family}`, direction: 'rtl' });
+          const { width: wide, actualBoundingBoxAscent: up, actualBoundingBoxDescent: down } = pen.measureText(sentence);
+          const written = (text, signs) => linesOf({ look: 'black', format, arabic: 1, tafsir: 1, showTafsir: true, face: { ...face, signs } }, { spans: [], text }, texts[103], width).filter(({ verse }) => !verse);
+          const lines = written(sentence, true);
+          const middle = lines.reduce((sum, { y, size }) => sum + y / size, 0) / lines.length - (up - down) / 200;
+          out.push({ ...one, wide, middle, bare: written('حەلاَڵ', false)[0]?.line });
+        }
+        return out;
+      }, { verses, texts, format });
+      const [{ wide: usual, middle }] = seen;
+      const wrong = seen.filter(({ line, silent, touching, outside, cut }) => silent + outside.length + cut.length > 0 || touching.length > (line < 1.9 ? 0 : 1) || touching.some(([, pixels]) => pixels > 25));
+      check(`faces: no line touches another one, leaves the free area or is cut off, ${format}`, seen.length >= 7 && seen.every(({ screens }) => screens > 20) && wrong.length === 0, `${seen.length} fonts, ${seen[0].screens} screens each ${JSON.stringify(wrong.slice(0, 2))}`);
+      check(`faces: their lines stand at the same height, ${format}`, seen.every((one) => Math.abs(one.middle - middle) < 0.15), seen.map((one) => `${one.font} ${(one.middle - middle).toFixed(3)}`).join(', '));
+      if (format === 'tall') check('faces: without vowel signs where a font has none', seen.every(({ bare }) => bare === 'حەلاڵ'));
+      if (format === 'tall') check('faces: all of them look about equally large', seen.every(({ wide }) => Math.abs(wide / usual - 1) < 0.25), seen.map(({ font, wide, line }) => `${font} ${(wide / usual).toFixed(2)} (${line})`).join(', '));
+    }
+  },
+
+  /** Some fonts have strokes that go far beyond the ends of a line. None of the app does, so here the browser only says it. */
+  async strokes(page) {
+    const [usual, wide, size] = await page.evaluate(() => {
+      const style = frame.styleOf({ look: 'black', format: 'tall', arabic: 1, tafsir: 1 }, mainFace());
+      const [text, width, height] = [{ arabic: [], tafsir: 'سوێند' }, ...frame.SIZE.tall];
+      const pen = OffscreenCanvasRenderingContext2D.prototype;
+      const { measureText } = pen;
+      const { size } = linesOf({ look: 'black', format: 'tall', arabic: 1, tafsir: 1, showTafsir: true }, { spans: [], text: text.tafsir }, null, width).find(({ verse }) => !verse);
+      const usual = frame.textBox(text, style, width, height, false);
+      pen.measureText = function (words) {
+        const { width, actualBoundingBoxAscent, actualBoundingBoxDescent, actualBoundingBoxRight } = measureText.call(this, words);
+        return { width, actualBoundingBoxAscent, actualBoundingBoxDescent, actualBoundingBoxRight, actualBoundingBoxLeft: width / 2 + 3 * parseFloat(this.font) };
+      };
+      const wide = frame.textBox(text, { ...style, face: { ...style.face, family: `${style.face.family}, serif` } }, width, height, false);
+      pen.measureText = measureText;
+      return [usual.width, wide.width, size * width];
+    });
+    check('strokes: a text gets the room that its longest stroke needs', wide >= usual + 4 * size - 2 && size > 20, `${usual} px, with a stroke of three letters ${wide} px, letters of ${size.toFixed(1)} px`);
+  },
+
+  /** Safari 16 cannot open a font in another size. This Chrome cannot either, once it has forgotten how, and the canvas has to help. */
+  async old(page) {
+    const clips = [clipOf(duha, 3, 0, 5), clipOf(duha, 11, 0, 5)];
+    const seen = await page.evaluate(async ({ clips, duha }) => {
+      const { openFace } = await import('/src/lib/render/fonts.ts');
+      const names = ['mirza', 'noto-kufi-arabic', 'zain'];
+      const files = await Promise.all(names.map(async (name) => (await fetch(`/src/fonts/${name}-bold.woff2`)).blob()));
+      const openAll = (when) => Promise.all(names.map((name, k) => openFace(`${name} ${when}`, files[k])));
+      const now = await openAll('now');
+      const [Known, known] = [FontFace, Object.getOwnPropertyDescriptor(FontFace.prototype, 'sizeAdjust')];
+      delete Known.prototype.sizeAdjust;
+      globalThis.FontFace = class extends Known {
+        constructor(name, file) {
+          super(name, file);
+        }
+      };
+      const old = await openAll('old');
+      globalThis.FontFace = Known;
+      Object.defineProperty(Known.prototype, 'sizeAdjust', known);
+      return names.map((name, k) => {
+        const apart = clips.map((clip) => {
+          const [a, b] = [now[k], old[k]].map((face) => shoot({ look: 'black', format: 'tall', arabic: 1, tafsir: 1, showTafsir: true, showNumbers: true, face }, clip, duha).pixels());
+          return compare(a, b);
+        });
+        return { name, size: now[k].file.size, zoom: [now[k].zoom, old[k].zoom], mean: Math.max(...apart.map(({ mean }) => mean)), most: Math.max(...apart.map(({ most }) => most)) };
+      });
+    }, { clips, duha });
+    check('old: a browser that cannot open a font in another size draws the same picture', seen.every(({ size, zoom, mean }) => size !== 100 && zoom[0] === 1 && zoom[1] === size / 100 && mean < 0.05), JSON.stringify(seen));
   },
 
   /** A person makes one text of a screen smaller or larger: the other one never changes, and everything stays inside. */
@@ -226,7 +343,7 @@ const CASES = {
             for (const by of [0.5, 0.8, 1.1, 1.3, 1.5]) {
               const size = { arabic: 1, tafsir: 1, [which]: by };
               // What a press gives: all the room there is, or nothing when nobody would see it.
-              const given = frame.resized(frame.textOf(project, clip, text), frame.styleOf(project), which, by);
+              const given = frame.resized(frame.textOf(project, clip, text), frame.styleOf(project, mainFace()), which, by);
               const now = sizesOf(given ?? undefined);
               const right = by < 1 ? given[which] === by && same(now[which], usual[which] * by) : given ? given[which] <= by && given[which] > 1.02 && same(now[which], usual[which] * given[which]) : sizesOf(size)[which] <= usual[which] * 1.02 + 1e-6;
               const ink = inkOf(shoot(project, { ...clip, size: given ?? undefined }, text, width).pixels(), width);
@@ -377,7 +494,9 @@ const CASES = {
     check('fresh: every change is visible at once, and undone at once', seen.same.length === 0 && seen.later === 0, `${seen.count} changes ${JSON.stringify(seen.same)}`);
   },
 
+  /** The page is Kurdish and the worker has no language, and Noto Sans Arabic draws the last letter here in another way for Kurdish. */
   async worker(page) {
+    const clip = clipOf(duha, 8, 0, 4, { text: `${duha.tafsir[7].short} بھ` });
     const seen = await page.evaluate(async ({ duha, clip }) => {
       const worker = new Worker('/given/worker.js', { type: 'module' });
       const project = { look: 'green', format: 'tall', arabic: 1, tafsir: 1, showTafsir: true, showNumbers: true };
@@ -386,7 +505,7 @@ const CASES = {
       const { early, pixels } = await answer;
       worker.terminate();
       return { early, ...compare(pixels, shoot(project, clip, duha).pixels()) };
-    }, { duha, clip: clipOf(duha, 8, 0, 4) });
+    }, { duha, clip });
     check('worker: exactly the same pixels as in the window', seen.most === 0, `largest difference ${seen.most}`);
     check('worker: nothing is drawn before the fonts are there', seen.early === 'FontError early', seen.early);
   },
@@ -415,11 +534,11 @@ const CASES = {
 
 /** Draws one frame in a worker, once before the fonts are loaded and once after. */
 const worker = `
-  import { loadVideoFonts } from '/src/lib/render/fonts.ts';
+  import { loadVideoFonts, mainFace } from '/src/lib/render/fonts.ts';
   import { drawFrame, styleOf, textOf } from '/src/lib/render/frame.ts';
   addEventListener('message', async ({ data: { project, clip, text } }) => {
     const pen = new OffscreenCanvas(1080, 1920).getContext('2d', { willReadFrequently: true });
-    const draw = () => drawFrame(pen, 1080, 1920, textOf(project, clip, text), styleOf(project), 1);
+    const draw = () => drawFrame(pen, 1080, 1920, textOf(project, clip, text), styleOf(project, mainFace()), 1);
     let early = 'drawn';
     try { draw(); } catch (error) { early = error.name + ' ' + error.code; }
     await loadVideoFonts();

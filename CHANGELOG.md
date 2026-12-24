@@ -2,6 +2,11 @@
 
 What is new for the people who use the studio. Versions follow [Semantic Versioning](https://semver.org).
 
+## 1.1.0 (2026-12-24)
+
+- Choose the font of the meaning: under "Look" there is a list of fonts, and you can open a font file of your own. All of them get
+  the same size on the picture. A font that lacks a Kurdish letter, or draws it like another one, is refused with a reason.
+
 ## 1.0.0 (2026-12-24)
 
 The first public version.

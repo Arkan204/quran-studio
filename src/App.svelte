@@ -7,6 +7,7 @@
   import { loadVideoFonts } from './lib/render/fonts';
   import { loadSource } from './lib/source.svelte';
   import type { Before } from './lib/make';
+  import { loadPrefs } from './lib/prefs';
   import { getProject, tidy } from './lib/store';
   import { OpenError, Studio } from './lib/studio.svelte';
   import { whenAlone } from './lib/tabs';
@@ -115,7 +116,8 @@
     await begin();
     // Sounds that no video uses any more, and what is left of an export that was cut off.
     await whenAlone(async () => {
-      await Promise.allSettled([tidy(), removeOldFiles()]);
+      const { font, fonts } = loadPrefs(); // the next video begins with the last font, also when it is not in the list
+      await Promise.allSettled([tidy([...fonts, font]), removeOldFiles()]);
     });
   });
 

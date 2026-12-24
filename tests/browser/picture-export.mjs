@@ -22,6 +22,7 @@ const CASES = [
   { name: 'long verse, tall, 720p', project: projectOf(bakara, long, { look: 'black' }), text: bakara, size: 720, fps: 60 },
   { name: 'square, 1080p', project: projectOf(duha, short, { format: 'square', look: 'green' }), text: duha, size: 1080, fps: 30 },
   { name: 'wide, 1080p', project: projectOf(duha, short, { format: 'wide', look: 'dawn' }), text: duha, size: 1080, fps: 30 },
+  { name: 'another font, square, 720p', project: projectOf(duha, short, { format: 'square', font: { id: 'ruqaa' } }), text: duha, size: 720, fps: 30 },
   { name: 'own sizes in one part, tall, 720p', project: projectOf(duha, sized), text: duha, size: 720, fps: 30 },
   { name: 'own picture, tall, 1080p', project: projectOf(duha, short, own), text: duha, size: 1080, fps: 30, back: 'photo' },
   { name: 'see-through picture, wide, 720p', project: projectOf(duha, short, glass), text: duha, size: 720, fps: 30, back: 'glass' }
@@ -56,13 +57,13 @@ const show = ({ mean, most, noise }) => `mean ${mean.toFixed(2)}, largest ${most
 /** Makes the video in the page and sends it here, together with the preview of some frames and Chrome's own decoding. */
 async function inPage({ project, text, options, frames, back }) {
   const { exportVideo } = await import('/src/lib/export/index.ts');
-  const { loadVideoFonts } = await import('/src/lib/render/fonts.ts');
+  const { openFont } = await import('/src/lib/fonts.svelte.ts');
   const { drawFrame, fadeAt, styleOf, textOf } = await import('/src/lib/render/frame.ts');
-  await loadVideoFonts();
+  const face = await openFont(project.font);
   const given = async (name) => (await fetch(`/given/${name}`)).blob();
   const keep = (name, body) => fetch(`/keep/${name}`, { method: 'POST', body });
   const picture = back ? await given(back) : null;
-  const video = await exportVideo({ project, text, sound: await given('sound'), back: picture, options }, () => {}, new AbortController().signal);
+  const video = await exportVideo({ project, text, sound: await given('sound'), back: picture, face, options }, () => {}, new AbortController().signal);
   await keep('video.mp4', video);
 
   const player = document.createElement('video');
@@ -88,7 +89,7 @@ async function inPage({ project, text, options, frames, back }) {
   for (const frame of frames) {
     const time = frame / options.fps;
     const clip = project.clips.findLast((one) => one.start <= time);
-    drawFrame(pen, width, height, textOf(project, clip, text), styleOf(project), fadeAt(clip, time), source);
+    drawFrame(pen, width, height, textOf(project, clip, text), styleOf(project, face), fadeAt(clip, time), source);
     await keep(`preview-${frame}`, pixels());
     player.currentTime = time + 0.5 / options.fps;
     await new Promise((done) => (player.onseeked = done));

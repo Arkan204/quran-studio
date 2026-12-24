@@ -1,6 +1,6 @@
 import { arabicOf, lettersIn } from '../edit';
 import type { Background, Clip, Format, Look, Project, Sizes, SurahText } from '../types.ts';
-import { ARABIC_FONT, drawable, KURDISH_FONT, kurdishLower, needFonts } from './fonts.ts';
+import { ARABIC_FONT, drawable, needFonts, newPen, type Face } from './fonts.ts';
 import { layOut, piecesOf, roomFor, SIZE, wantedSizes, type Block, type Page, type Row } from './layout.ts';
 import { lookOf } from './looks.ts';
 import { Recent } from './recent.ts';
@@ -24,6 +24,8 @@ export interface FrameStyle {
   /** The text sizes for the whole video, 1 is the usual size. */
   arabic: number;
   tafsir: number;
+  /** The font of the meaning. */
+  face: Face;
   /** How dark the person's own picture or video gets, 0 to 1. */
   dim: number;
   /** Which part of it is seen when it has another shape: 0 its left or upper end, 0.5 the middle, 1 the other end. */
@@ -68,10 +70,21 @@ const SHADOW_REACH = 1.5;
 
 /**
  * How far ink can go beyond the ends of a line, and above and below its baseline, in font sizes. No word of the Quran
- * goes farther; the bar over the words of a prostration needs the most. The browser is not asked for the edges of a
- * text, because Firefox forgets the first word of a line that ends with a number, and then that word would be cut off.
+ * goes farther; the bar over the words of a prostration needs the most. Only a font that somebody has chosen for the meaning
+ * can, so its words are measured, one by one: of a whole line that ends with a number, Firefox forgets the first word, and
+ * then that word would be cut off.
  */
 const REACH = { side: 1, up: 1.3, down: 0.7 };
+
+/** The soft edge of a letter goes a little beyond what the browser measures. In font sizes. */
+const SOFT = 0.1;
+
+/** The lines of a screen, and how far the ink of the meaning goes beyond them, as in REACH. */
+interface Sheet extends Page {
+  side: number;
+  up: number;
+  down: number;
+}
 
 /** Farther than any picture is wide. */
 const AWAY = 5000;
@@ -79,14 +92,15 @@ const AWAY = 5000;
 /** One picture of the largest video. */
 const MOST_PIXELS = 2160 * 3840;
 
-const pages = new Recent<Page>(200);
+const pages = new Recent<Sheet>(200);
 const layers = new Recent<Layer | null>(MOST_PIXELS, (layer) => (layer ? layer.width * layer.height : 1));
 
 // What to draw
 
-export function styleOf(project: Pick<Project, 'look' | 'format' | 'arabic' | 'tafsir'> & { back?: Background | null }): FrameStyle {
+/** `face`: the font of the project, see `faceOf` in fonts.svelte.ts. */
+export function styleOf(project: Pick<Project, 'look' | 'format' | 'arabic' | 'tafsir'> & { back?: Background | null }, face: Face): FrameStyle {
   const { look, format, arabic, tafsir, back } = project;
-  return { format, look: lookOf(look), arabic, tafsir, dim: back?.dim ?? 0, place: back?.place ?? 0.5 };
+  return { format, look: lookOf(look), arabic, tafsir, face, dim: back?.dim ?? 0, place: back?.place ?? 0.5 };
 }
 
 export function textOf(project: Pick<Project, 'showTafsir' | 'showNumbers'>, clip: Clip, text: SurahText): FrameText {
@@ -97,7 +111,7 @@ export function textOf(project: Pick<Project, 'showTafsir' | 'showNumbers'>, cli
     return [...words.slice(0, -1), `${last} ${arabicDigits(ayah)}`];
   });
   // White space at its ends is nothing yet: the picture stays as it is until the next word is there.
-  return { arabic, tafsir: project.showTafsir ? drawable(clip.text).trim() : '', size: clip.size };
+  return { arabic, tafsir: project.showTafsir ? clip.text.trim() : '', size: clip.size };
 }
 
 /** How visible the text of a clip is at second `t`, 0 to 1. */
@@ -192,10 +206,10 @@ function sizeOf(picture: CanvasImageSource): [width: number, height: number] {
 function layerOf(text: FrameText, style: FrameStyle, width: number, height: number, onPicture: boolean): Layer | null {
   const ink = onPicture ? ON_PICTURE : style.look;
   const key = [pageKey(text, style), width, height, onPicture, ink.arabic, ink.tafsir].join('\n');
-  return layers.get(key, () => drawLayer(pageOf(text, style), style.format, width, height, ink, onPicture));
+  return layers.get(key, () => drawLayer(pageOf(text, style), style, width, height, ink, onPicture));
 }
 
-function drawLayer(page: Page, format: Format, width: number, height: number, ink: { arabic: string; tafsir: string }, onPicture: boolean): Layer | null {
+function drawLayer(page: Sheet, { format, face }: FrameStyle, width: number, height: number, ink: { arabic: string; tafsir: string }, onPicture: boolean): Layer | null {
   const [baseWidth, baseHeight] = SIZE[format];
   const scale = width / baseWidth;
   const top = (height - baseHeight * scale) / 2;
@@ -209,65 +223,76 @@ function drawLayer(page: Page, format: Format, width: number, height: number, in
   const { canvas, pen } = newPen(layerWidth, layerHeight);
   pen.setTransform(scale, 0, 0, scale, -x, top - y);
   const blocks = [
-    { block: page.arabic, font: ARABIC_FONT, color: ink.arabic },
-    { block: page.tafsir, font: KURDISH_FONT, color: ink.tafsir }
+    { ...page.arabic, family: ARABIC_FONT, zoom: 1, color: ink.arabic },
+    { ...page.tafsir, ...face, color: ink.tafsir }
   ];
   for (const { blur, strength } of onPicture ? SHADOWS : []) {
     // Only the shadow is wanted: the letters themselves are drawn far outside, and the shadow is moved back.
     pen.shadowColor = `rgba(0, 0, 0, ${strength})`;
     pen.shadowOffsetX = AWAY * scale;
-    for (const { block, font } of blocks) {
+    for (const block of blocks) {
       pen.shadowBlur = blur * block.size * scale; // the canvas does not scale shadows
-      write(pen, block, font, baseWidth / 2 - AWAY);
+      write(pen, block, baseWidth / 2 - AWAY);
     }
   }
   pen.shadowColor = 'transparent';
-  for (const { block, font, color } of blocks) {
-    pen.fillStyle = color;
-    write(pen, block, font, baseWidth / 2);
+  for (const block of blocks) {
+    pen.fillStyle = block.color;
+    write(pen, block, baseWidth / 2);
   }
   return { canvas, x, y, width: layerWidth, height: layerHeight };
 }
 
-function write(pen: Pen, { size, lines }: Block, font: string, middle: number): void {
-  pen.font = `${size}px ${font}`;
+function write(pen: Pen, { size, lines, family, zoom }: Block & Pick<Face, 'family' | 'zoom'>, middle: number): void {
+  pen.font = `${size * zoom}px ${family}`;
   for (const { text, y } of lines) pen.fillText(text, middle, y);
 }
 
 /** The part of the page that can hold ink, shadows included. Null when there is nothing to draw. */
-function inkOf({ arabic, tafsir }: Page, middle: number, onPicture: boolean): Box | null {
-  const lines = [arabic, tafsir].flatMap(({ size, lines }) => lines.map((line) => ({ ...line, size })));
+function inkOf({ arabic, tafsir, side, up, down }: Sheet, middle: number, onPicture: boolean): Box | null {
+  const blocks = [{ ...REACH, ...arabic }, { side, up, down, ...tafsir }];
+  const lines = blocks.flatMap(({ lines, ...block }) => lines.map((line) => ({ ...line, ...block })));
   if (lines.length === 0) return null;
   const shadow = onPicture ? SHADOW_REACH : 0;
-  const half = Math.max(...lines.map(({ size, width }) => width / 2 + (REACH.side + shadow) * size));
-  const top = Math.min(...lines.map(({ size, y }) => y - (REACH.up + shadow) * size));
-  const bottom = Math.max(...lines.map(({ size, y }) => y + (REACH.down + shadow) * size));
+  const half = Math.max(...lines.map(({ size, width, side }) => width / 2 + (side + shadow) * size));
+  const top = Math.min(...lines.map(({ size, y, up }) => y - (up + shadow) * size));
+  const bottom = Math.max(...lines.map(({ size, y, down }) => y + (down + shadow) * size));
   return { x: middle - half, y: top, width: 2 * half, height: bottom - top };
 }
 
 // Measuring
 
 const pageKey = ({ arabic, tafsir, size }: FrameText, style: FrameStyle): string =>
-  [arabic.join('|'), tafsir, style.format, style.arabic, style.tafsir, size?.arabic ?? 1, size?.tafsir ?? 1].join('\n');
+  [arabic.join('|'), tafsir, style.format, style.face.family, style.arabic, style.tafsir, size?.arabic ?? 1, size?.tafsir ?? 1].join('\n');
 
 /** The lines are found at the base size only, so they are the same in every size. */
-function pageOf(text: FrameText, style: FrameStyle): Page {
+function pageOf(text: FrameText, style: FrameStyle): Sheet {
   return pages.get(pageKey(text, style), () => {
     needFonts();
-    const wanted = wantedSizes(style.format, text.arabic.length, lettersIn(text.tafsir), style);
-    const lines = text.tafsir ? text.tafsir.split('\n').map((line) => rowOf(piecesOf(line), KURDISH_FONT)) : [];
-    const page = layOut(style.format, [rowOf(text.arabic, ARABIC_FONT)], lines, wanted, text.size);
-    for (const line of page.tafsir.lines) line.y += kurdishLower() * page.tafsir.size;
-    return page;
+    const { face } = style;
+    const tafsir = drawable(text.tafsir, face).trim();
+    const wanted = wantedSizes(style.format, text.arabic.length, lettersIn(tafsir), style);
+    const rows = tafsir ? tafsir.split('\n').map((line) => rowOf(piecesOf(line), face.family, face.zoom)) : [];
+    const page = layOut(style.format, [rowOf(text.arabic, ARABIC_FONT)], rows, wanted, text.size, face.line);
+    for (const line of page.tafsir.lines) line.y += face.lower * page.tafsir.size;
+    const reach = (way: keyof typeof REACH): number => Math.max(REACH[way], ...rows.map((row) => row[way] + SOFT));
+    return { ...page, side: reach('side'), up: reach('up'), down: reach('down') };
   });
 }
 
-function rowOf(pieces: string[], font: string): Row {
+function rowOf(pieces: string[], family: string, zoom = 1): Row & typeof REACH {
   const pen = ruler();
   const size = 100;
-  pen.font = `${size}px ${font}`;
-  const measure = (text: string): number => pen.measureText(text).width / size;
-  return { pieces, widths: pieces.map(measure), space: measure(' ') };
+  pen.font = `${size * zoom}px ${family}`;
+  const inks = pieces.map((piece) => pen.measureText(piece));
+  return {
+    pieces,
+    widths: inks.map(({ width }) => width / size),
+    space: pen.measureText(' ').width / size,
+    side: Math.max(0, ...inks.map((ink) => (Math.max(ink.actualBoundingBoxLeft, ink.actualBoundingBoxRight) - ink.width / 2) / size)),
+    up: Math.max(0, ...inks.map((ink) => ink.actualBoundingBoxAscent / size)),
+    down: Math.max(0, ...inks.map((ink) => ink.actualBoundingBoxDescent / size))
+  };
 }
 
 let measuring: Pen | null = null;
@@ -275,18 +300,4 @@ let measuring: Pen | null = null;
 function ruler(): Pen {
   measuring ??= newPen(1, 1).pen;
   return measuring;
-}
-
-/**
- * A canvas in normal memory: then the letters are drawn by the same code in the preview and in the video, and they are
- * still there when the graphics card is reset.
- */
-function newPen(width: number, height: number): { canvas: OffscreenCanvas; pen: OffscreenCanvasRenderingContext2D } {
-  const canvas = new OffscreenCanvas(width, height);
-  const pen = canvas.getContext('2d', { willReadFrequently: true });
-  if (!pen) throw new Error('The browser gives no canvas to draw on.');
-  pen.direction = 'rtl';
-  pen.textAlign = 'center';
-  pen.textRendering = 'geometricPrecision'; // letters that keep their exact width at every size
-  return { canvas, pen };
 }
