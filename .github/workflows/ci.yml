@@ -91,3 +91,52 @@ jobs:
           path: .shots
           include-hidden-files: true
           retention-days: 7
+
+  # The live page gets every change of main that has passed the checks above.
+  page:
+    name: live page
+    needs: [check, browser]
+    if: github.repository == 'Arkan204/quran-studio' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false # what is published is built from nothing
+      # The page carries FFmpeg's encoder, and licences.txt says that its source is attached to a release (LGPL 2.1, section 6).
+      - name: A release has the source of the encoder
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          commit=$(grep -oE '[0-9a-f]{40}' licences/site.txt)
+          gh api "repos/$GITHUB_REPOSITORY/releases" --jq '.[].assets[].name' > assets.txt
+          grep -qx "ffmpeg-$commit.tar.gz" assets.txt || { echo "::error::No release has the source of this encoder yet. Push a tag, wait for the release, then run this job again."; exit 1; }
+      - run: npm ci
+      # With this secret the page draws the meaning in NRT Bold. The font belongs to NRT, so it is not in this repository, see CREDITS.md.
+      - name: Font of the meaning
+        env:
+          FONT: ${{ secrets.MEANING_FONT }}
+        run: |
+          test -n "$FONT" || { echo 'There is no MEANING_FONT: the page draws the meaning in Noto Sans Arabic.'; exit 0; }
+          mkdir -p src/fonts/own
+          printf '%s' "$FONT" | base64 -d > src/fonts/own/nrt-bold.woff2
+          test "$(head -c 4 src/fonts/own/nrt-bold.woff2)" = wOF2
+          cp licences/nrt.txt src/fonts/own/
+      - run: npx vite build
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: dist
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
