@@ -25,6 +25,8 @@ export interface Tafsir {
    * this Kurdish word, both counted from 0. Null when the meaning says it in another order, so the verse is not divided there.
    */
   places?: [word: number, meaning: number | null][];
+  /** Words in the short meaning that were missing at this place, and the book that lent them, see docs/data.md. */
+  added?: [words: string, from: string][];
 }
 
 /** Whose words the meanings are. */

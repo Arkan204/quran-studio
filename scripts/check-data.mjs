@@ -7,6 +7,7 @@
  *
  * The Kurdish meanings are from a book, and there is nothing to compare them with. So here only their form is checked: clean and
  * complete sentences whose words stand in the explanation of the same verse. Whether a word is right, only the book can tell.
+ * Where that book lacks a part of a verse, another one lends the words. Nobody may write them: each has to stand in the lending book.
  *
  *   node scripts/check-data.mjs [folder]   the folder keeps the downloads, and the next run compares with them, without internet
  */
@@ -20,6 +21,9 @@ if (FOLDER?.startsWith('-')) throw new Error('Run: node scripts/check-data.mjs [
 const SURAHS = 114;
 const VERSES = 6236;
 const PLACES = { Meccan: 'makka', Medinan: 'madina' };
+
+/** The number on the last page with a verse in the printed book. */
+const PAGES = 930;
 
 /** Here the meaning corrects one letter of the explanation. */
 const CORRECTED = { '75:20': ['نا وانییە', 'نە وانییە'] };
@@ -44,12 +48,12 @@ async function keep(file, load) {
 }
 
 /** Asks three times: of the many answers that a check needs, one may get lost. */
-async function load(url) {
+async function load(url, form = 'json') {
   for (let left = 3; ; left--) {
     try {
       const response = await fetch(url, { signal: AbortSignal.timeout(60_000) });
       if (!response.ok) throw new Error(`${url} answers ${response.status}`);
-      return await response.json();
+      return await response[form]();
     } catch (error) {
       if (left === 1) throw error;
       await new Promise((next) => setTimeout(next, 5000));
@@ -57,18 +61,24 @@ async function load(url) {
   }
 }
 
-/** The Arabic text beside the translations of QuranEnc.com. It is the same beside every one of them. */
-async function loadBeside() {
+/** The translation of Bamoki at QuranEnc.com, and the Arabic text beside it, which is the same beside every translation there. */
+async function loadBamoki() {
   const surahs = Array.from({ length: SURAHS }, (_, i) => i + 1);
   const verses = {};
   const lane = async () => {
     for (let n = surahs.shift(); n; n = surahs.shift()) {
-      const { result } = await load(`https://quranenc.com/api/v1/translation/sura/english_saheeh/${n}`);
-      for (const { sura, aya, arabic_text } of result) verses[`${sura}:${aya}`] = arabic_text;
+      const { result } = await load(`https://quranenc.com/api/v1/translation/sura/kurdish_bamoki/${n}`);
+      for (const { sura, aya, arabic_text, translation } of result) verses[`${sura}:${aya}`] = [arabic_text, translation];
     }
   };
   await Promise.all([lane(), lane(), lane(), lane()]);
   return verses;
+}
+
+/** Tafsiri Asan at Tanzil.net: a line "surah|verse|text" for every verse. The one of 108:3 is empty there. */
+async function loadAsan() {
+  const text = await load('https://tanzil.net/trans/?transID=ku.asan&type=txt-2', 'text');
+  return Object.fromEntries(Array.from(text.matchAll(/^(\d+)\|(\d+)\|(.*)$/gm), ([, n, ayah, words]) => [`${n}:${ayah}`, words]));
 }
 
 /**
@@ -103,12 +113,13 @@ const nameOf = (name) =>
     .replace(/إ$/, 'أ');
 
 async function loadReference() {
-  const [{ verses }, { data: list }, beside] = await Promise.all([
+  const [{ verses }, { data: list }, bamoki, asan] = await Promise.all([
     keep('king-fahd.json', () => load('https://api.quran.com/api/v4/quran/verses/qpc_hafs')),
     keep('surahs.json', () => load('https://api.alquran.cloud/v1/surah')),
-    keep('quranenc.json', loadBeside)
+    keep('bamoki.json', loadBamoki),
+    keep('asan.json', loadAsan)
   ]);
-  const complete = verses.length === VERSES && list.length === SURAHS && Object.keys(beside).length === VERSES;
+  const complete = list.length === SURAHS && [verses, bamoki, asan].every((all) => Object.keys(all).length === VERSES);
   if (!complete) throw new Error(FOLDER ? `the files in ${FOLDER} are not complete, delete them and try again` : 'the downloads are not complete, try again');
   return list.map(({ number: n, name, numberOfAyahs: ayahs, revelationType }) => ({
     n,
@@ -116,7 +127,8 @@ async function loadReference() {
     ayahs,
     place: PLACES[revelationType],
     verses: verses.filter(({ verse_key: key }) => key.startsWith(`${n}:`)).map((verse) => wordsOf(verse.text_qpc_hafs)),
-    arabic: Array.from({ length: ayahs }, (_, v) => ourForm(beside[`${n}:${v + 1}`])).join('\n')
+    arabic: Array.from({ length: ayahs }, (_, v) => ourForm(bamoki[`${n}:${v + 1}`][0])).join('\n'),
+    books: Array.from({ length: ayahs }, (_, v) => ({ asan: asan[`${n}:${v + 1}`], bamoki: bamoki[`${n}:${v + 1}`][1] }))
   }));
 }
 
@@ -147,7 +159,30 @@ function* arabicProblems(words, wanted) {
 const count = (text, sign) => text.split(sign).length - 1;
 const lettersOf = (text) => text.replace(/[^\p{L}]|ـ/gu, '');
 
-function* meaningProblems({ short, full, places = [], ...others }, words, verse) {
+/** The books spell differently: another code for the same letter, no small v on it, one و or two. */
+const SPELLED = { ڕ: 'ر', ڵ: 'ل', ێ: 'ی', ۆ: 'و', ە: 'ه', ھ: 'ه', ك: 'ک', ي: 'ی', ى: 'ی' };
+const spelled = (text) =>
+  text
+    .replace(/[\u200c\u0640\p{M}]/gu, '')
+    .replace(/\P{L}+/gu, ' ')
+    .replace(/[ڕڵێۆەھكيى]/g, (letter) => SPELLED[letter])
+    .replace(/و+/g, 'و');
+
+/** Whole words of the book, one after the other. Only the spaces may differ: some books join a small word to the next one. */
+const standsIn = (book, words) => new RegExp(`(^| )${Array.from(spelled(words).replaceAll(' ', '')).join(' ?')}( |$)`).test(spelled(book));
+
+/** Words that the book lacks at this place are never ours. Of the printed book only a page can be named. */
+function* borrowedProblems({ short, full, added = [] }, books) {
+  const lent = { ...books, full: full.filter((paragraph) => paragraph !== short).join(' ') };
+  for (const [text, from] of added) {
+    const page = /^print (\d+)$/.exec(from)?.[1];
+    if (!short.includes(text) || !lettersOf(text)) yield `the borrowed words "${text}" do not stand in the meaning`;
+    if (page ? !(page >= 1 && page <= PAGES) : lent[from] === undefined) yield `no book has the name "${from}"`;
+    else if (!page && !standsIn(lent[from], text)) yield `the borrowed words "${text}" do not stand in "${from}" at this verse`;
+  }
+}
+
+function* meaningProblems({ short, full, places = [], added = [], ...others }, words, verse, books) {
   if (!/\p{L}/u.test(short)) return yield 'the meaning is empty';
   for (const text of [short, ...full]) {
     if (text !== text.trim() || /\s\s|[^\S ]/.test(text)) yield `a stray space in "${text.slice(0, 40)}"`;
@@ -162,6 +197,7 @@ function* meaningProblems({ short, full, places = [], ...others }, words, verse)
   const mixed = short.match(/[\p{L}\p{M}]+/gu).find((word) => /[ەێۆڕڵڤپچژگ]/.test(word) && /[كىي\u064b-\u0652]/.test(word));
   if (mixed) yield `Arabic letters in the Kurdish word ${mixed}`;
   if (!lettersOf(full.join('')).includes(lettersOf(short.replace(...(CORRECTED[verse] ?? ['', '']))))) yield 'the explanation does not have the words of the meaning';
+  yield* borrowedProblems({ short, full, added }, books);
   if (Object.keys(others).length > 0) yield `these fields do not belong to a meaning: ${Object.keys(others).join(', ')}`;
   const length = short.split(' ').length;
   let [lastWord, lastPlace] = [0, 0];
@@ -188,7 +224,7 @@ function* problemsOf({ entry, text, arabic, kurdish }, wanted, first) {
   if (new Set(counts).size > 1) return yield `${n}: the numbers of verses differ: ${counts.join(', ')}`;
   for (const [v, words] of verses.entries()) {
     for (const problem of arabicProblems(words, wanted.verses[v])) yield `${n}:${v + 1} ${problem}`;
-    for (const problem of meaningProblems(text.tafsir[v], words, `${n}:${v + 1}`)) yield `${n}:${v + 1} ${problem}`;
+    for (const problem of meaningProblems(text.tafsir[v], words, `${n}:${v + 1}`, wanted.books[v])) yield `${n}:${v + 1} ${problem}`;
   }
   if (arabicOf(text) !== wanted.arabic) yield `${n}: the Arabic text is not the one of QuranEnc.com, sign for sign`;
 }
@@ -215,6 +251,16 @@ const meaning = (ayah, change) => ({ text }) => {
 const places = (ayah, change) => ({ text }) => {
   text.tafsir[ayah - 1].places = change(text.tafsir[ayah - 1].places);
 };
+/** The words that another book lends to a verse, changed wherever they stand, and the name of that book. */
+const borrowed = (ayah, change, book = (from) => from) => ({ text }) => {
+  const verse = text.tafsir[ayah - 1];
+  const [[words, from], ...others] = verse.added;
+  const put = (sentence) => sentence.replace(words, change(words));
+  verse.short = put(verse.short);
+  verse.full = verse.full.map(put);
+  verse.added = [[change(words), book(from)], ...others];
+};
+const same = (words) => words;
 const replace = (from, to) => (text) => {
   if (!text.includes(from)) throw new Error(`the planted mistake needs "${from}" in "${text}"`);
   return text.replace(from, to);
@@ -260,6 +306,11 @@ const BUILD_MISTAKES = [
   ['a meaning changed, but not in the explanation', 103, ({ text }) => void (text.tafsir[1].short = text.tafsir[1].short.replace('ی', 'ێ'))],
   ['the short meaning of the next verse', 104, ({ text }) => void (text.tafsir[0].short = text.tafsir[1].short)],
   ['the same where the meaning corrects a letter', 75, ({ text }) => void (text.tafsir[19].short = text.tafsir[20].short)],
+  ['a word of our own among the borrowed ones', 5, borrowed(54, (words) => `وشەیەک ${words}`)],
+  ['borrowed words with the name of another book', 5, borrowed(54, same, () => 'bamoki')],
+  ['borrowed words from a book that nobody knows', 5, borrowed(54, same, () => 'a book')],
+  ['a page that the printed book does not have', 5, borrowed(54, same, () => `print ${PAGES + 1}`)],
+  ['borrowed words that do not stand in the meaning', 5, ({ text }) => void (text.tafsir[53].short = text.tafsir[53].short.replace(text.tafsir[53].added[0][0], ''))],
   ['a field that the app does not know', 103, ({ text }) => void (text.tafsir[0].note = 'بە ناوی خوا')],
   ['another basmala', 2, ({ text }) => void (text.basmala += ' ')],
   ['a place behind the end of the verse', 6, places(77, ([[, at]]) => [[99, at]])],
@@ -308,6 +359,9 @@ if (problems.length > 0) {
 const total = (list) => list.toLocaleString('en');
 console.log(`${total(surahs.length)} surahs, ${total(all.length)} verses, ${total(all.flatMap((verse) => verse.words).length)} words: every letter and mark is as in King Fahd's text, and every sign as at QuranEnc.com`);
 console.log(`${total(surahs.flatMap(({ text }) => text.tafsir).length)} meanings: clean and complete sentences, each one in the explanation of its verse`);
+const lent = surahs.flatMap(({ text }) => text.tafsir).flatMap(({ added = [] }) => added.map(([, from]) => from));
+const print = lent.filter((from) => from.startsWith('print'));
+console.log(`${total(lent.length - print.length)} pieces with borrowed words: each stands in its book at the same verse. ${total(print.length)} more are from the printed book, where only a person can look`);
 
 console.log('Planted mistakes, in a copy of the texts:');
 const found = [

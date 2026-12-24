@@ -8,3 +8,7 @@ a site of your own, please ask the owner of the book first.
 The meaning on a video is the author's own sentence at the beginning of his explanation. In some verses it goes on with the words
 that follow, and slips of the keyboard were corrected. The program cuts a long meaning into several parts for the screen. This copy
 of the text comes from the app Tafsiri Noor, where a hundred volunteers prepared it.
+
+In 180 verses a part of the Arabic had no words in that sentence. They were copied from his printed book or his explanation, and in
+117 verses from two other books: Tafsiri Asan by Burhan Muhammad-Amin, as Tanzil.net publishes it for non-commercial purposes only,
+and the translation of Muhammad Salih Bamoki, version 1.1.1 of QuranEnc.com. The program shows these words beside the verse.

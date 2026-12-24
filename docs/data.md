@@ -24,7 +24,8 @@ of the book first. [CREDITS.md](../CREDITS.md) says where each file comes from a
     {
       "short": "The meaning that goes on the video",
       "full": ["Everything that the book says about the verse", "in paragraphs"],
-      "places": [[1, 4], [3, null]]
+      "places": [[1, 4], [3, null]],
+      "added": [["on the video", "asan"]]
     }
   ]
 }
@@ -52,6 +53,20 @@ Only a few verses have `places`. For all the others the studio finds the best pl
 sure. If it is wrong about a verse, please [tell us](https://github.com/Arkan204/quran-studio/issues/new?template=1-text-or-time.yml),
 or write the right places into the line of that verse.
 
+**`added`** names the words of `short` that were missing there, and the book that lent them. In some verses a part of the Arabic has
+no words in the author's own sentence. Then they are copied from one of these books, where they stand for the same part of the same
+verse. The author's own two come first:
+
+| Name | Book |
+|---|---|
+| `print 540` | The [printed book](https://archive.org/details/20230423_20230423_1924), another edition of the same text. The page has this number, the file counts four more |
+| `full` | The author's own explanation of the verse |
+| `asan` | [Tafsiri Asan](https://tanzil.net/trans/ku.asan) by Burhan Muhammad-Amin |
+| `bamoki` | The [translation of Muhammad Salih Bamoki](https://quranenc.com/en/browse/kurdish_bamoki), version 1.1.1 |
+
+Nobody here translates the Quran. Only the spelling follows our text, and a joining "and" or a comma may be ours. The window "Full
+meaning" shows the words of the last two books, because they are from other authors.
+
 ### Checking it
 
     npm run data:check
@@ -60,6 +75,8 @@ or write the right places into the line of that verse.
   publishes it, and sign for sign with QuranEnc.com.
 - **The meanings** are from a book, and there is nothing to compare them with. The check looks whether they are clean and complete
   sentences, and whether their words stand in the explanation of the same verse.
+- **The words in `added`** are compared with Tafsiri Asan at Tanzil.net, with Bamoki's translation at QuranEnc.com, or with the
+  explanation. Only the pages of the printed book have to be opened by a person.
 - **The Arabic names**, the numbers of verses and the places of the surahs are compared with the list of alquran.cloud.
 
 Then the check plants mistakes in a copy, for example a lost vowel or two verses in the wrong order, and fails when it does
@@ -68,8 +85,9 @@ them and needs no internet.
 
 ### Correcting a meaning
 
-The words belong to the author. So only correct what is not as in the book, in `short` and in `full`. If the verse has `places`,
-count them again. Then run
+The words belong to the author. So only correct what is not as in the book, in `short` and in `full`. If a part of the verse has no
+words at all, never translate it yourself: copy it from one of the four books above, and name the book in `added`. If the verse has
+`places`, count them again. Then run
 
     node scripts/build-index.mjs
     npm run data:check

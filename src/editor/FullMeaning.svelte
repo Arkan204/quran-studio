@@ -11,6 +11,10 @@
   /** The short meaning first. The basmala before a surah has only that one: its explanation stands at 1:1. */
   const about = (ayah: number): string[] => [...new Set([meaningOf(ayah, studio.text), ...(studio.text.tafsir[ayah - 1]?.full ?? [])])].filter(Boolean);
 
+  /** The words of other books. What the printed book or its explanation adds is from the same author. */
+  const borrowed = (ayah: number, book: string): string =>
+    (studio.text.tafsir[ayah - 1]?.added ?? []).flatMap(([words, from]) => (from === book ? `«${words}»` : [])).join('، ');
+
   /** A marked piece of the paragraph wins over the whole paragraph. */
   function use(paragraph: string): void {
     const marked = getSelection()?.toString().replace(/\s+/g, ' ').trim() ?? '';
@@ -25,6 +29,9 @@
     <p class="tip">{t.markTip}</p>
     {#each ayahs as ayah (ayah)}
       <h3>{ayah === 0 ? t.opening : t.ayahN(language.num(ayah))}</h3>
+      {#each [['asan', t.fromAsan], ['bamoki', t.fromBamoki]] as const as [book, from] (book)}
+        {#if borrowed(ayah, book)}<p class="tip borrowed">{from} <span lang="ckb" dir="rtl">{borrowed(ayah, book)}</span></p>{/if}
+      {/each}
       {#each about(ayah) as paragraph, k (k)}
         <div class={['part', { first: k === 0 }]}>
           <p lang="ckb" dir="rtl">{paragraph}</p>

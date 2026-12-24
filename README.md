@@ -51,9 +51,12 @@ A program that shows the Quran must not get a letter wrong. So this one gives yo
   put into a temporary copy, and it has to find every one of them. The text itself is never touched.
 - The app checks the text of a surah each time it opens it. If anything is different, it shows nothing at all.
 
-The Kurdish meaning is from the book **Tafsiri Tawhid** (تەفسیری تەوحید) by Mamosta Abdulqadir Tawhidi, with the permission of
-the owner of the book. The author's own short meaning of a verse goes on the video, and his whole explanation is one click away.
-You can write it differently in your own video, or build the studio [with another text](docs/data.md#another-meaning-or-another-language).
+The Kurdish meaning is from the book **Tafsiri Tawhid** (تەفسیری تەوحید) by Mamosta Abdulqadir Tawhidi, with the permission
+of the owner of the book. The author's own short meaning of a verse goes on the video, and his whole explanation is one click
+away. Nobody here translates the Quran. Where that meaning had no words for a part of a verse, they were copied from his
+printed book or his explanation, or, in 117 verses, from Tafsiri Asan or the translation of Muhammad Salih Bamoki. [Every
+such word is marked](docs/data.md#the-text-of-a-surah) with the name of its book. You can write it differently in your own
+video, or build the studio [with another text](docs/data.md#another-meaning-or-another-language).
 
 If the studio shows something wrong, a letter of a verse, a meaning or a time, please
 [tell us](https://github.com/Arkan204/quran-studio/issues/new?template=1-text-or-time.yml). Those reports come first.

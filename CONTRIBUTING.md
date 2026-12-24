@@ -13,7 +13,8 @@ repaired, and `npm run data:check` has to pass afterwards.
 
 The Kurdish meaning is the text of a book, and its words belong to the author. A word that is not the one in the book is our
 mistake: [correct it](docs/data.md#correcting-a-meaning), and say on which page of the book the right one stands. If you think that
-the book itself is wrong, please only tell us.
+the book itself is wrong, please only tell us. If a part of a verse is missing in its meaning, never translate it yourself: the words
+are [copied from another book](docs/data.md#the-text-of-a-surah), and its name stands beside them.
 
 A long verse is divided at a wrong place? [Write the right one into the data](docs/data.md#the-text-of-a-surah), and the studio
 divides it there from then on.

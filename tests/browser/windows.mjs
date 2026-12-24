@@ -142,6 +142,25 @@ try {
   await settle(300);
   const shown = await page.$$eval('dialog h3, dialog .part p', (all) => all.map((node) => node.textContent));
   check('at the basmala the window with everything has the meaning of the basmala', shown.length === 2 && shown[0] === 'بسم الله' && shown[1].startsWith(basmala.replace(/[.\s]+$/, '')), shown.join(' | '));
+
+  // Words that another book lent. The data says in which verses they stand.
+  for (const book of ['asan', 'bamoki']) {
+    const verse = await page.evaluate(async (from) => {
+      for (let n = 114; n > 0; n--) {
+        const { tafsir } = await (await fetch(`data/text/${n}.json`)).json();
+        const at = tafsir.findIndex(({ added = [] }) => added.some(([, lender]) => lender === from));
+        if (at >= 0) return { name: `${n}:${at + 1}`, short: tafsir[at].short, words: tafsir[at].added.filter(([, lender]) => lender === from).map(([words]) => words) };
+      }
+    }, book);
+    await make(verse.name);
+    await press('تەفسیری تەواو', '.inspector');
+    await settle(300);
+    const notes = await page.$$eval('dialog .borrowed', (all) => all.map((node) => node.textContent));
+    const paragraphs = await page.$$eval('dialog .part p', (all) => all.map((node) => node.textContent));
+    check(`${verse.name}: the window names the words from ${book}`, verse.words.every((words) => notes.some((note) => note.includes(`«${words}»`))), notes.join(' | '));
+    check('and the meaning with these words stands there once', paragraphs.filter((text) => text === verse.short).length === 1, paragraphs[0]);
+    await shot(`windows-3-${book}`);
+  }
 } catch (error) {
   check('the way was walked to its end', false, error.message);
   await shot('windows-stopped');

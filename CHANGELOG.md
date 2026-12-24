@@ -2,6 +2,13 @@
 
 What is new for the people who use the studio. Versions follow [Semantic Versioning](https://semver.org).
 
+## 1.2.0 (2026-12-24)
+
+- In 180 verses the meaning had left out a part of the Arabic. The missing words are there now. They were copied from the author's
+  printed book or his explanation, and in 117 verses from Tafsiri Asan or the translation of Muhammad Salih Bamoki. Nobody here
+  translated anything. "Full meaning" shows which words are from another book. If you still find a gap, please tell us.
+- Videos that you saved before keep their words. To get the completed ones, make the video again.
+
 ## 1.1.0 (2026-12-24)
 
 - Choose the font of the meaning: under "Look" there is a list of fonts, and you can open a font file of your own. All of them get

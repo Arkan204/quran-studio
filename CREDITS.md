@@ -14,6 +14,7 @@ of the text. The app links to it.
 |---|---|---|
 | **The Arabic text of the Quran**, `verses` in `public/data/text` and `arabic` in `public/data/search` | King Fahd Glorious Quran Printing Complex, Madinah: the Uthmani script in the reading of Hafs | [Free](https://web.archive.org/web/20210227223243/https://dm.qurancomplex.gov.sa/en/copyright-2/) for "digital publishing, & for media use, can be used also in websites, software". It says this about its Mushaf as files, pictures and a font. [QuranEnc.com](https://quranenc.com/en/home/api) offers the text to developers. Nobody may change its words |
 | **The Kurdish meaning**, `tafsir` and `basmala` in `public/data/text`, `kurdish` in `public/data/search` | From the book "Tafsiri Tawhid" (تەفسیری تەوحید) by Mamosta Abdulqadir Tawhidi | The owner of the book allowed Quran Studio to use it. It is not under the MIT licence: for any other use, also on a site of your own, please ask the owner of the book first |
+| **A few words in that meaning**, `added` in `public/data/text` | In 81 verses from [Tafsiri Asan](https://tanzil.net/trans/ku.asan) by Burhan Muhammad-Amin, as Tanzil.net publishes it. In 39 verses from the [translation of Muhammad Salih Bamoki](https://quranenc.com/en/browse/kurdish_bamoki), version 1.1.1 of QuranEnc.com | Only short quotations, each with the name of its book. Tanzil.net: "[for non-commercial purposes only](https://tanzil.net/trans/)". QuranEnc.com: "No modification, addition, or deletion of the content", with the source and the version |
 | **The list of the surahs**, `public/data/surahs.json` | The names came with [quran-json 3.1.2](https://github.com/risan/quran-json/tree/v3.1.2) by Risan Bagja Pradana. Six Arabic ones were corrected here, and the hashes were added | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 
 The Arabic text is the one of QuranEnc.com, and every letter and mark of it was compared with the text of the King Fahd complex.
@@ -21,10 +22,11 @@ The Arabic text is the one of QuranEnc.com, and every letter and mark of it was 
 are left out, some small alefs have a line to stand on, and the dot under the ra of 11:41 has the code that the font can draw.
 Our first copy came with quran-json as well, which has it from QuranEnc.com.
 
-**The meaning on a video** is the author's own sentence at the beginning of his explanation. In 16 verses it goes on with the words
-that follow. In 18 the end was chosen by hand, mostly because he set no full stop there. More than 150 slips of the keyboard were
-corrected. Under "Full meaning" stands everything that he says about the verse. The places where a few verses can be divided
-(`places`) were added here.
+**The meaning on a video** is the author's own sentence at the beginning of his explanation. In 16 verses it goes on with the
+words that follow. In 18 the end was chosen by hand, mostly because he set no full stop there. More than 150 slips of the
+keyboard were corrected. In 180 verses a part of the Arabic had no words there. They were copied from his printed book (60
+verses), from his explanation (8), or from the two other books above, and `added` names them. Under "Full meaning" stands
+everything that he says about the verse. The places where a few verses can be divided (`places`) were added here.
 
 Our copy of the text comes from the app [Tafsiri Noor](https://github.com/H4zh4n/TafseeriNoor), where a hundred volunteers prepared
 it. May Allah reward them.
