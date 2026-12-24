@@ -2,7 +2,7 @@
 
 What is new for the people who use the studio. Versions follow [Semantic Versioning](https://semver.org).
 
-## 1.0.0 (2026-12-23)
+## 1.0.0 (2026-12-24)
 
 The first public version.
 
