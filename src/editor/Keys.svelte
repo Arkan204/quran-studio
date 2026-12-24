@@ -18,6 +18,8 @@
     [t.undo, ['Ctrl', 'Z']],
     [t.redo, ['Ctrl', 'Shift', 'Z']],
     [t.full, ['F']],
+    [t.texts, ['P']],
+    [t.keyMove, ['←', '→', '↑', '↓']],
     [t.zoom, ['Ctrl', t.keyWheel]]
   ] as const);
 </script>

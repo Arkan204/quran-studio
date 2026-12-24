@@ -36,6 +36,20 @@ try {
   check('and it says that it is a repeat', (await page.evaluate(() => document.body.innerText)).includes('دووبارە'));
   await shot('repeats');
 
+  // What is moved in one showing moves in all of them, so the note must not say that it moves only in the repeated one.
+  const note = () => page.$eval('.place p', (node) => node.textContent.trim());
+  await press('شوێن');
+  await settle();
+  await press('تەنها ئەم بەشە');
+  await settle();
+  const here = await note();
+  await page.click(`.line .clip:nth-of-type(${first + 1})`);
+  await settle();
+  check('the tool that moves the texts has one name for all showings', here === (await note()) && here.includes('«') && !here.includes('دووبارە'), here);
+  await press('شوێن');
+  await page.click(`.line .clip:nth-of-type(${again + 1})`);
+  await settle();
+
   await page.click('#meaning');
   await page.$eval('#meaning', (area) => area.setSelectionRange(area.value.length, area.value.length));
   await page.type('#meaning', ' تاقی');

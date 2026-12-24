@@ -55,7 +55,7 @@ jobs:
       fail-fast: false
       matrix:
         # Every test but the ones that measure speed: a borrowed machine has no steady speed. See tests/ci.test.ts.
-        part: [app again cuts late, fonts line look offline policy, own panel part phone, repeats safety sizes steady, store tabs tap windows, picture -speed]
+        part: [app again cuts late place -phone, fonts line look offline policy, own panel part phone, repeats safety sizes steady, store tabs tap windows, picture -speed]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

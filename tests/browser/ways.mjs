@@ -164,3 +164,31 @@ export function waysOf(page) {
 
   return { count, textOf, has, buttonOf, press, tap, find, upTo, make, made, makeOnPhone, part, longest, point, next, sizes, kept, ready };
 }
+
+/** The tool that moves the texts: the picture, the frames on it, what is chosen and what is kept. */
+export function toolOf(page, { kept }) {
+  const picture = () => page.$eval('.screen .fit', (node) => (({ x, y, width, height }) => ({ x, y, width, height }))(node.getBoundingClientRect()));
+  /** The frames on the picture in shares of it, the chosen one first. */
+  const frames = () =>
+    page.$$eval('.area .text', (all) =>
+      all.map((node) => [node, node.getBoundingClientRect(), node.parentElement.getBoundingClientRect()]).map(([node, one, area]) => ({
+        on: node.classList.contains('on'),
+        left: (one.left - area.left) / area.width,
+        top: (one.top - area.top) / area.height,
+        right: (one.right - area.left) / area.width,
+        bottom: (one.bottom - area.top) / area.height
+      })).sort((a, b) => b.on - a.on)
+    );
+  const middle = ({ left, right, top, bottom }) => [(left + right) / 2, (top + bottom) / 2];
+  /** The pressed buttons, in the language of the screen. */
+  const chosen = () => page.$$eval('.place [aria-pressed=true]', (all) => all.map((one) => one.textContent.trim()).join(', '));
+  /** What is on the device: the shift of the whole video, and the ones of the parts that have their own. A part that the reciter says again counts once. */
+  const stored = async () => {
+    // The app saves half a second after the last change. The page itself counts here, so a busy computer makes both of them wait.
+    await page.evaluate(() => new Promise((done) => setTimeout(done, 800)));
+    const [{ shift, clips }] = await kept();
+    const words = clips.map(({ spans }) => JSON.stringify(spans));
+    return { all: shift ?? null, own: Object.fromEntries(clips.flatMap((clip, k) => (clip.shift && words.indexOf(words[k]) === k ? [[k, clip.shift]] : []))) };
+  };
+  return { picture, frames, middle, chosen, stored };
+}

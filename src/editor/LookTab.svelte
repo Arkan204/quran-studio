@@ -12,12 +12,15 @@
   import Icon from '../ui/Icon.svelte';
   import Switch from '../ui/Switch.svelte';
   import FontList from './FontList.svelte';
+  import type { Placing } from './placing.svelte';
 
-  /** `onpart`: goes to the sizes of the chosen part, where they are not on the screen anyway. */
-  let { studio, backdrop, onpart }: { studio: Studio; backdrop: Backdrop; onpart?: () => void } = $props();
+  /** `onpart`: on a phone, goes to the sizes of the chosen part. They are not on the screen there, and the place of the texts has a button of its own. */
+  let { studio, backdrop, placing, onpart }: { studio: Studio; backdrop: Backdrop; placing: Placing; onpart?: () => void } = $props();
   const { t } = $derived(language);
   const project = $derived(studio.project);
-  const text = $derived(textOf(project, studio.clip, studio.text));
+  // The small pictures of the looks show only the middle of a tall frame. So the texts stand there, wherever somebody has moved them.
+  const text = $derived({ ...textOf(project, studio.clip, studio.text), shift: undefined });
+  const tile = $derived({ ...project, format: 'tall' as const, shift: null });
   const face = $derived(faceOf(project.font));
   let problem = $state('');
   /** The own background that another look has just replaced. */
@@ -87,7 +90,7 @@
     {#each LOOKS as look (look.id)}
       {const on = $derived(!project.back && look.id === project.look)}
       <button class={['look', { on }]} aria-pressed={on} onclick={() => choose(look.id)}>
-        <span class="tile"><Frame {text} style={styleOf({ ...project, look: look.id, format: 'tall', back: null }, face)} /></span>
+        <span class="tile"><Frame {text} style={styleOf({ ...tile, look: look.id, back: null }, face)} /></span>
         <span class={{ latin: language.lang === 'en' }}>{language.lang === 'en' ? look.id : look.name}</span>
       </button>
     {/each}
@@ -95,7 +98,7 @@
     <label class={['look own', { on: project.back !== null }]} title={t.ownLook}>
       <input class="sr" type="file" accept="image/*,video/mp4,video/webm,video/quicktime" onclick={comeBack} onchange={open} />
       <span class="tile">
-        {#if own}<Frame {text} style={styleOf({ ...project, format: 'tall', back: project.back ?? studio.kept }, face)} back={own} />{:else}<Icon name="image" size={20} />{/if}
+        {#if own}<Frame {text} style={styleOf({ ...tile, back: project.back ?? studio.kept }, face)} back={own} />{:else}<Icon name="image" size={20} />{/if}
       </span>
       <span>{t.own}</span>
     </label>
@@ -114,6 +117,7 @@
     <label class="slide">{t.arabicSize}<input type="range" min="0.7" max="1.3" step="0.02" value={project.arabic} oninput={(event) => studio.restyle({ arabic: event.currentTarget.valueAsNumber }, 'arabic')} /></label>
     <label class="slide">{t.meaningSize}<input type="range" min="0.7" max="1.3" step="0.02" value={project.tafsir} oninput={(event) => studio.restyle({ tafsir: event.currentTarget.valueAsNumber }, 'tafsir')} /></label>
     {#if onpart}<button class="link" onclick={onpart}>{t.sizeHere}</button>{/if}
+    {#if !onpart}<button class="slide texts" onclick={() => (placing.open = true)}>{t.texts}<span class="value"><span class="name">{placing.moved ? t.textsMoved : t.textsUsual}</span><Icon name="chevron" size={15} /></span></button>{/if}
     <button class="slide font" bind:this={opener} onclick={() => (fonts = true)}>{t.font}<span class="value"><span class="name" dir="rtl"><bdi>{nameOf(project.font)}</bdi></span><Icon name="chevron" size={15} /></span></button>
     {#if problemOf(project.font)}<p class="problem" role="alert" {@attach (note) => note.scrollIntoView({ block: 'nearest' })}>{messageOf(problemOf(project.font))}</p>{/if}
     <div class="switches">
@@ -148,7 +152,7 @@
   .own:focus-within { outline: 2px solid var(--ring); outline-offset: 4px; }
   .group { flex: none; display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; font-size: 13px; }
   .slide { display: grid; grid-template-columns: 126px minmax(0, 1fr); align-items: center; gap: 10px; min-height: 24px; }
-  .font { width: 100%; border-radius: var(--r-s); }
+  button.slide { width: 100%; border-radius: var(--r-s); }
   .value { min-width: 0; display: flex; align-items: center; gap: 6px; }
   .name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .value :global(svg) { color: var(--dim); }

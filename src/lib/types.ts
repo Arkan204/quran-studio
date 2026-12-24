@@ -101,6 +101,18 @@ export interface Sizes {
   tafsir: number;
 }
 
+/** From the usual place of a text: `x` of the picture's width to the right, `y` of its height down. */
+export interface Shift {
+  x: number;
+  y: number;
+}
+
+/** A shift for each of the two texts on a screen. */
+export interface Shifts {
+  arabic: Shift;
+  tafsir: Shift;
+}
+
 /** One screen of the video: a verse, a part of one, or a few short verses together, with the Kurdish text. */
 export interface Clip {
   id: string;
@@ -115,6 +127,8 @@ export interface Clip {
    * A larger text only gets the room that is left, so the screen can show less than this, see `sizesOf`.
    */
   size?: Sizes;
+  /** How far the person has moved the texts of this clip alone, on top of the shift of the whole video. See `settled` for where they really stand. */
+  shift?: Shifts;
   /** What the app guessed and nobody has looked at yet. */
   check: ('time' | 'text')[];
 }
@@ -163,6 +177,8 @@ export interface Project {
   /** Text size in the whole video, 0.7 to 1.3. */
   arabic: number;
   tafsir: number;
+  /** How far the person has moved the texts in the whole video. Without it they stand at their usual places. */
+  shift?: Shifts | null;
   showTafsir: boolean;
   showNumbers: boolean;
   /** Without one, the meanings are in the usual font. */

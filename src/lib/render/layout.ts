@@ -1,6 +1,6 @@
 /**
- * Where every line of a screen goes. Pure arithmetic on word widths, so it is the same for the preview, the video and a
- * thumbnail. All results are in pixels of the base size in SIZE.
+ * Where every line of a screen usually goes; place.ts has the texts that a person has moved. Pure arithmetic on word widths, so
+ * it is the same for the preview, the video and a thumbnail. All results are in pixels of the base size in SIZE.
  */
 
 import type { Format, Sizes } from '../types.ts';
@@ -28,6 +28,13 @@ export interface Line {
 export interface Block {
   /** Font size. */
   size: number;
+  /** The middle of all its lines. */
+  x: number;
+  /** Where the first line begins, not its letters. */
+  top: number;
+  /** The longest line. */
+  width: number;
+  height: number;
   lines: Line[];
 }
 
@@ -67,7 +74,7 @@ const LIFT = 3;
  * `top` and `bottom` are shares of the height. In the tall picture TikTok and Instagram cover the right edge with their
  * buttons and the bottom with the caption, so more is kept free there.
  */
-const ROOM: Record<Format, { scale: number; side: number; top: number; bottom: number }> = {
+export const ROOM: Record<Format, { scale: number; side: number; top: number; bottom: number }> = {
   tall: { scale: 1, side: 11, top: 0.08, bottom: 0.23 },
   square: { scale: 0.8, side: 7, top: 0.08, bottom: 0.08 },
   wide: { scale: 0.5, side: 7, top: 0.08, bottom: 0.08 }
@@ -178,13 +185,14 @@ function tryPage(format: Format, arabic: Row[], tafsir: Row[], size: Sizes, line
   const middle = height / 2 - LIFT * unit;
   const start = Math.max(height * top, Math.min(middle - whole / 2, height * (1 - bottom) - whole));
   return {
-    arabic: place(upper, size.arabic, start, ARABIC),
-    tafsir: place(lower, size.tafsir, start + upperHeight + gap, { ...TAFSIR, line })
+    arabic: place(upper, size.arabic, width / 2, start, ARABIC),
+    tafsir: place(lower, size.tafsir, width / 2, start + upperHeight + gap, { ...TAFSIR, line })
   };
 }
 
-function place(lines: { text: string; width: number }[], size: number, top: number, font: { line: number; base: number }): Block {
-  return { size, lines: lines.map(({ text, width }, k) => ({ text, width: width * size, y: top + (k * font.line + font.base) * size })) };
+function place(rows: { text: string; width: number }[], size: number, x: number, top: number, font: { line: number; base: number }): Block {
+  const lines = rows.map(({ text, width }, k) => ({ text, width: width * size, y: top + (k * font.line + font.base) * size }));
+  return { size, x, top, width: Math.max(0, ...lines.map(({ width }) => width)), height: rows.length * font.line * size, lines };
 }
 
 /** Every row starts on a new line. A row without words is an empty line. */

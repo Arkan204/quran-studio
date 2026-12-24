@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { approve, arabicOf, canSplit, clipAt, isRushed, joinNext, keepTimes, labelOf, makeClips, moveEdge, numbersOf, passOn, retime, setSize, setText, splitAt, splitClip, splitPoints } from '../src/lib/edit';
+import { approve, arabicOf, canSplit, clipAt, dropShifts, isRushed, joinNext, keepTimes, labelOf, makeClips, moveEdge, numbersOf, passOn, retime, setShift, setSize, setText, splitAt, splitClip, splitPoints } from '../src/lib/edit';
 import { shifted, timingsOf } from '../src/lib/sound/times';
 import type { Clip, Format, Peaks, SurahText, Timing } from '../src/lib/types';
 import { ALL, divided, expectAlike, expectSound, halves, kurdishWords, lengthOf, shown, silence, textOf, timed, whole, wordsOf } from './verses';
@@ -399,6 +399,35 @@ describe('editing', () => {
     expect(sized(retime(two, text, slow, 'tall', silence(lengthOf(slow))))).toEqual([['4:0', size], ['4:3', size]]);
   });
 
+  it('moves the texts of one part, and forgets a place that is the usual one', () => {
+    const lower = { arabic: { x: 0, y: 0.1 }, tafsir: { x: 0.02, y: 0.15 } };
+    const usual = { arabic: { x: 0, y: 0 }, tafsir: { x: 0, y: 0 } };
+    const moved = setShift(clips, '2:0', lower);
+    expect(moved).toEqual([clips[0], { ...clips[1]!, shift: lower }, ...clips.slice(2)]);
+    expect(moved.filter((clip) => !clips.includes(clip))).toHaveLength(1);
+    expect(setShift(moved, '2:0', usual)).toEqual(clips);
+    expect(setShift(moved, '2:0', usual)[1]!.shift).toBeUndefined();
+    for (const same of [setShift(clips, '2:0', usual), setShift(clips, 'nobody', lower)]) expect(same).toBe(clips);
+    expect(dropShifts(setShift(moved, '5:0', lower))).toEqual(clips);
+    expect(dropShifts(moved)[0]).toBe(moved[0]);
+    expect(dropShifts(clips)).toBe(clips);
+    expect(setShift(moved, '2:0', { arabic: { x: 0, y: 0.1 }, tafsir: { x: 0.02, y: 0.15 } })).toBe(moved);
+  });
+
+  it('keeps the own place through every other change', () => {
+    const lower = { arabic: { x: 0, y: 0.1 }, tafsir: { x: 0, y: 0.1 } };
+    const own = setShift(clips, '4:0', lower);
+    const moved = (list: readonly Clip[]) => list.filter((clip) => clip.shift).map((clip) => [clip.id, clip.shift]);
+    const two = splitClip(own, '4:0', text, timings, silence(length), 3);
+    expect(moved(two)).toEqual([['4:0', lower], ['4:3', lower]]);
+    expect(moved(joinNext(two, '4:0', text))).toEqual([['4:0', lower]]);
+    expect(moved(setText(own, '4:0', 'دەقی خۆم'))).toEqual([['4:0', lower]]);
+    expect(moved(setSize(own, '4:0', { arabic: 0.8, tafsir: 1 }))).toEqual([['4:0', lower]]);
+    expect(moved(moveEdge(own, '4:0', 'start', clips[3]!.start + 0.3, length))).toEqual([['4:0', lower]]);
+    const slow = timed(text).map((timing) => ({ ...timing, start: 2 * timing.start, end: 2 * timing.end }));
+    expect(moved(retime(two, text, slow, 'tall', silence(lengthOf(slow))))).toEqual([['4:0', lower], ['4:3', lower]]);
+  });
+
   it('finds the clip that is on the screen', () => {
     const gaps = [{ ...clips[0]!, start: 1, end: 2 }, { ...clips[1]!, start: 2, end: 3 }, { ...clips[2]!, start: 8, end: 9 }];
     expect([-1, 0, 1, 1.99, 2, 5, 8, 100].map((t) => clipAt(gaps, t))).toEqual([0, 0, 0, 0, 1, 1, 2, 2]);
@@ -532,8 +561,9 @@ describe('thousands of random edits', () => {
         dice6 < 0.3 ? ['split', splitClip(clips, clip.id, text, timings, peaks, random() < 0.5 ? undefined : pick(size + 2) - 1)] as const
         : dice6 < 0.55 ? ['join', joinNext(clips, clip.id, text)] as const
         : dice6 < 0.85 ? ['edge', moveEdge(clips, clip.id, random() < 0.5 ? 'start' : 'end', random() < 0.2 ? random() * 2 * length - length / 2 : clip.start + (random() - 0.5) * 6, length)] as const
-        : dice6 < 0.92 ? ['text', setText(clips, clip.id, random() < 0.3 ? clip.text : ['', ' ', 'دەقێکی نوێ، لێرەدا', '(کەوانەی نەداخراو و'][pick(4)]!)] as const
-        : dice6 < 0.96 ? ['size', setSize(clips, clip.id, { arabic: [0.5, 1, 1.47][pick(3)]!, tafsir: [0.9, 1, 1.5][pick(3)]! })] as const
+        : dice6 < 0.91 ? ['text', setText(clips, clip.id, random() < 0.3 ? clip.text : ['', ' ', 'دەقێکی نوێ، لێرەدا', '(کەوانەی نەداخراو و'][pick(4)]!)] as const
+        : dice6 < 0.935 ? ['size', setSize(clips, clip.id, { arabic: [0.5, 1, 1.47][pick(3)]!, tafsir: [0.9, 1, 1.5][pick(3)]! })] as const
+        : dice6 < 0.96 ? ['shift', setShift(clips, clip.id, { arabic: { x: 0, y: pick(3) / 10 }, tafsir: { x: 0, y: pick(3) / 10 } })] as const
         : ['approve', approve(clips, (clips.find(({ check }) => check.length > 0) ?? clip).id, random() < 0.5 ? 'time' : 'text')] as const;
       if (kind === 'text') {
         const before = clips.slice(0, index).reduce((sum, { text: shownText }) => sum + kurdishWords(shownText).length, 0);
@@ -553,7 +583,7 @@ describe('thousands of random edits', () => {
       expectSound(clips, length);
       for (const { check } of clips) expect(new Set(check).size).toBe(check.length);
     }
-    for (const kind of ['split', 'join', 'edge', 'text', 'size', 'approve']) expect(done[kind], kind).toBeGreaterThan(edits / 100);
+    for (const kind of ['split', 'join', 'edge', 'text', 'size', 'shift', 'approve']) expect(done[kind], kind).toBeGreaterThan(edits / 100);
 
     // Another recitation of the same verses, also with all the changes above.
     const other = timings.map((timing) => ({ ...timing, start: timing.start * 1.3 + 1, end: timing.end * 1.3 + 1, words: null }));
@@ -611,6 +641,7 @@ describe('a reciter who goes back', () => {
     const own = setText(cut, '2:1', 'دەقی خۆم');
     expect(own.filter((clip) => clip.text === 'دەقی خۆم').map(({ id }) => id)).toEqual(['2:1', '2:1~2']);
     expect(ids(setSize(cut, '2:1~2', { arabic: 1, tafsir: 0.7 }).filter(({ size }) => size?.tafsir === 0.7))).toEqual(['2:1', '2:1~2']);
+    expect(ids(setShift(cut, '2:1', { arabic: { x: 0, y: 0.1 }, tafsir: { x: 0, y: 0 } }).filter(({ shift }) => shift?.arabic.y === 0.1))).toEqual(['2:1', '2:1~2']);
     expect(ids(joinNext(cut, '2:0', text))).toEqual(ids(clips));
     const joined = joinNext(clips, '1:0', text);
     expect(ids(joined).slice(0, 6)).toEqual(['0:0', '1:0', '3:0', '1:0~2', '3:0~2', '4:0']);
@@ -782,6 +813,7 @@ describe('a reciter who goes back', () => {
         : turn < 0.7 ? ['join', joinNext(list, clip.id, text)] as const
         : turn < 0.8 ? ['edge', moveEdge(list, clip.id, random() < 0.5 ? 'start' : 'end', clip.start + (random() - 0.5) * 3, sound.length)] as const
         : turn < 0.87 ? ['size', setSize(list, clip.id, { arabic: [0.6, 1, 1.4][pick(3)]!, tafsir: [0.8, 1, 1.2][pick(3)]! })] as const
+        : turn < 0.93 ? ['shift', setShift(list, clip.id, { arabic: { x: 0, y: pick(3) / 10 }, tafsir: { x: pick(2) / 10, y: 0 } })] as const
         : ['text', setText(list, clip.id, ['', 'دەقێکی نوێ، لێرەدا', clip.text][pick(3)]!)] as const;
       if (after !== list) done[kind] = (done[kind] ?? 0) + 1;
       list = after;
@@ -790,7 +822,7 @@ describe('a reciter who goes back', () => {
       expectSound(list, sound.length);
       expectAlike(list);
     }
-    for (const kind of ['split', 'join', 'edge', 'text', 'size']) expect(done[kind], kind).toBeGreaterThan(20);
+    for (const kind of ['split', 'join', 'edge', 'text', 'size', 'shift']) expect(done[kind], kind).toBeGreaterThan(20);
     const fresh = retime(list, text, timings, 'tall', sound);
     expect(new Set(wordsOf(fresh))).toEqual(every);
     expectSound(fresh, sound.length);

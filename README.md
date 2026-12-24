@@ -32,6 +32,8 @@ recitations come from outside: your browser loads them from MP3Quran.net.
   place.
 - **Five looks, or your own picture or video behind the text.** Upright, square or wide, with a text size for the whole video
   or for one part.
+- **The text where you want it.** Drag the verse and the meaning to another place on the picture: in the whole video or in one
+  part, both together or only one of them. The studio shows where TikTok and Instagram draw over a tall video.
 - **The font that you like for the meaning.** Choose one from the list under "Look", or open a font file of your own. The
   studio makes all of them equally large and tells you when a font lacks Kurdish letters.
 - **MP4 up to 4K, up to 60 pictures a second,** written by your browser. On a normal laptop a Full HD video is finished several

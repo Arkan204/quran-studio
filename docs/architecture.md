@@ -35,12 +35,16 @@ These are the promises that the studio makes. A change that breaks one of them i
 7. **A size of its own changes one text of one part and nothing else** (`Clip.size`). It counts from the size that the app
    finds for this part. A press is a step of 10 %, or as much of it as still fits (`roomFor`). The percent on the screen is
    the size that is drawn (`sizesOf`), never only the one that is kept.
-8. **A line break in the Kurdish text belongs to the person.** The picture, a split, a join and another voice keep it. Enter
+8. **A moved text stays in the picture and never covers the other one** (`settled` in `lib/render/place.ts`). A project only keeps
+   how far a person has moved it from its usual place, in shares of the picture: in the whole video (`Project.shift`), and on top
+   of that in one part (`Clip.shift`). Where it really stands is worked out for every part, because their texts are not equally
+   long. A video in which nobody has moved anything looks exactly as before.
+9. **A line break in the Kurdish text belongs to the person.** The picture, a split, a join and another voice keep it. Enter
    never splits. The button "Split here" and Ctrl+Enter do, always between two words.
-9. **Nothing of the person leaves the device.** The only requests to others are for recitations. No analytics, no fonts and
-   no scripts from somewhere else; the content security policy in `vite.config.ts` makes sure of it. It only counts in a worker
-   that `startWorker` has started.
-10. **Kurdish first.** Words on the screen are in Kurdish Sorani (`src/lib/words.svelte.ts`), English is the second language.
+10. **Nothing of the person leaves the device.** The only requests to others are for recitations. No analytics, no fonts and
+    no scripts from somewhere else; the content security policy in `vite.config.ts` makes sure of it. It only counts in a worker
+    that `startWorker` has started.
+11. **Kurdish first.** Words on the screen are in Kurdish Sorani (`src/lib/words.svelte.ts`), English is the second language.
     Layout uses logical CSS properties. Time runs from left to right in both.
 
 ## Where things are
@@ -59,7 +63,7 @@ These are the promises that the studio makes. A change that breaks one of them i
 | `lib/sound/` | Loads recitations (`recite.ts`), reads MP3 frames (`mp3.ts`, `track.ts`), times (`times.ts`), loudness and pauses (`listen.ts`, `pauses.ts`), plays (`player.ts`), guesses times from pauses when nothing else is possible (`guess.ts`) |
 | `lib/ear/` | Recognises verses in a sound with a small neural network, in a worker |
 | `lib/edit/` | Pure functions on lists of parts: the first cut and what a new video keeps from the open one (`make.ts`), where a verse and its meaning are divided (`stops.ts`, `kurdish.ts` and `match.ts`; `known.ts` for the few places that stand in the data), all changes (`change.ts`), the text at the cursor (`part.ts`). When nothing changes they return the same list |
-| `lib/render/` | Draws one picture of the video: `drawFrame` in `frame.ts`, the lines in `layout.ts`, the looks in `looks.ts`, the fonts in `fonts.ts`, which also measures how large a font looks |
+| `lib/render/` | Draws one picture of the video: `drawFrame` in `frame.ts`, the lines in `layout.ts`, the texts that a person has moved in `place.ts`, the looks in `looks.ts`, the fonts in `fonts.ts`, which also measures how large a font looks |
 | `lib/export/` | Makes the MP4 in a worker. The sound is brought to -16 LUFS there; the preview is not |
 | `lib/sample.svelte.ts` | Lets a reciter be heard in the list |
 | `lib/backdrop.svelte.ts` | The person's own picture or video behind the text |
@@ -96,6 +100,14 @@ wrong, [the right places can stand in the data](data.md#the-text-of-a-surah).
 
 **The fade.** A text comes in 0.7 seconds and goes in 0.5. We also tried shorter times. The eye sees a text as soon as it can read
 it, at about a quarter of its full strength, so a quick fade looks like none at all.
+
+**A moved text is a wish, not a place.** A fixed place would be right for one part and wrong for the next one, because their
+texts have different lengths. So the project keeps the way that the hand has moved a text, and every part goes that way as far as
+it can. At the edge of the picture both texts stop together and keep their distance, but none of them goes back beyond its usual
+place for that. If one of them would cover the other one, the meaning gives way to the verse, and one that somebody has put above
+its verse is above it in every part. Nothing has to be stored for that: the usual gap between the texts is the same in every part,
+so a meaning that is wanted much higher than that can only come from there. The tests push every verse of the longest surah around
+in every shape.
 
 **Enter is a new line.** In a first try it split the verse. But every hand knows Enter as a new line, and phones have no Ctrl key,
 so the split got a button beside the text.

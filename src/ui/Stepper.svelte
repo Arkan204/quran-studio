@@ -1,6 +1,7 @@
 <script lang="ts">
   import { language } from '../lib/words.svelte';
   import Icon from './Icon.svelte';
+  import { repeats } from './repeats';
 
   interface Props {
     label: string;
@@ -12,34 +13,10 @@
   }
 
   let { label, value, less, more, onstep }: Props = $props();
-  let timer = 0;
-  let held = false;
-
-  function press(way: -1 | 1): void {
-    held = false;
-    clearTimeout(timer);
-    const repeat = (): void => {
-      held = true;
-      onstep(way);
-      timer = window.setTimeout(repeat, 80);
-    };
-    timer = window.setTimeout(repeat, 420);
-  }
-
-  function release(): void {
-    clearTimeout(timer);
-  }
-
-  function click(way: -1 | 1): void {
-    if (!held) onstep(way);
-    held = false;
-  }
-
-  $effect(() => release);
 </script>
 
 {#snippet button(way: -1 | 1, name: string)}
-  <button aria-label={`${label}: ${name}`} onpointerdown={() => press(way)} onpointerup={release} onpointerleave={release} onpointercancel={release} oncontextmenu={(event) => event.preventDefault()} onclick={() => click(way)}><Icon name={way < 0 ? 'minus' : 'plus'} size={15} /></button>
+  <button aria-label={`${label}: ${name}`} {@attach repeats(() => onstep(way))}><Icon name={way < 0 ? 'minus' : 'plus'} size={15} /></button>
 {/snippet}
 
 <div class="stepper" role="group" dir={language.dir} aria-label={label}>

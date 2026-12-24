@@ -1,5 +1,5 @@
 import { NAME } from './name';
-import type { ExportOptions, Font, Format } from './types';
+import type { ExportOptions, Font, Format, Shifts } from './types';
 
 /** What the person chose last time, so the next video starts the same way. Saved projects never depend on it. */
 export interface Prefs {
@@ -10,6 +10,7 @@ export interface Prefs {
   format: Format;
   arabic: number;
   tafsir: number;
+  shift: Shifts | null;
   showTafsir: boolean;
   showNumbers: boolean;
   font: Font | null;
@@ -29,6 +30,7 @@ const START: Prefs = {
   format: 'tall',
   arabic: 1,
   tafsir: 1,
+  shift: null,
   showTafsir: true,
   showNumbers: true,
   font: null,

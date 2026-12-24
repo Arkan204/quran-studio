@@ -2,6 +2,16 @@
 
 What is new for the people who use the studio. Versions follow [Semantic Versioning](https://semver.org).
 
+## 1.3.0 (2026-12-25)
+
+- Move the texts by hand: press "Position" and drag them on the picture. You can move all texts of the video at once, the verse and
+  the meaning of one part, or only one of the two. The arrow keys and buttons move them by a little, and "Usual position" brings
+  them back.
+- The texts always stay in the picture and never cover each other. In a tall video, the studio shows where TikTok and Instagram
+  draw their buttons and captions.
+- The start screen fits very small phones, too.
+- Videos that you saved before look exactly as they did.
+
 ## 1.2.0 (2026-12-24)
 
 - In 180 verses the meaning had left out a part of the Arabic. The missing words are there now. They were copied from the author's

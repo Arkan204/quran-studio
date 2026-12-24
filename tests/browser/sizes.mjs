@@ -11,7 +11,8 @@ const SIZES = [
   [1024, 768],
   [820, 1180],
   [390, 844],
-  [360, 640]
+  [360, 640],
+  [320, 568]
 ];
 const { browser, page, problems, shot } = await open();
 const settle = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -57,6 +58,15 @@ const faults = () =>
         if (wide > 12 && high > 4) found.push(`${name(a)} is over ${name(b)}`);
       }
     }
+    // In the bar of a phone, nothing but some room is between one word and the next.
+    const words = [...document.querySelectorAll('nav .tool')].filter(seen).map((tool) => {
+      const range = document.createRange();
+      range.selectNodeContents(tool);
+      return [tool, range.getBoundingClientRect()];
+    });
+    words.sort(([, a], [, b]) => a.left - b.left).forEach(([tool, { left }], k) => {
+      if (k > 0 && left - words[k - 1][1].right < 3) found.push(`touches the word beside it: ${name(tool)}`);
+    });
     for (const button of document.querySelectorAll('.four > section button')) {
       const [one, column] = [button, button.closest('section')].map((node) => node.getBoundingClientRect());
       if (seen(button) && (one.left < column.left - 1 || one.right > column.right + 1)) found.push(`out of its column: ${name(button)}`);
@@ -102,6 +112,8 @@ try {
     await page.waitForSelector('.line .clip', { timeout: 60_000 });
     await settle(300);
     await everySize(`${language} editor`);
+    await page.keyboard.press('p');
+    await everySize(`${language} position`);
     await page.goBack();
   }
 } catch (error) {

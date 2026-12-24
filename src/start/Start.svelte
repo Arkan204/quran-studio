@@ -346,7 +346,7 @@
 {/if}
 
 <style>
-  .room { height: 100dvh; min-height: 600px; display: grid; grid-template-rows: 52px minmax(0, 1fr); }
+  .room { height: 100dvh; min-height: 600px; display: grid; grid-template: 52px minmax(0, 1fr) / minmax(0, 1fr); }
   .top { display: flex; align-items: center; justify-content: space-between; padding: 0 20px; border-bottom: 1px solid var(--line); }
   .top h1 { font: 700 18px/1 var(--title); }
   .links { display: flex; gap: 20px; }
@@ -397,6 +397,12 @@
   .choice span { width: 92px; color: var(--dim); font-size: 13px; }
   .choice b { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   @media (pointer: coarse) { .range input, .hint, .small, .work button { height: 44px; } }
+
+  @media (max-width: 350px) {
+    .room { min-height: 540px; }
+    .top { padding: 0 14px; }
+    .links { gap: 10px; }
+  }
 
   /* A turned phone: the picture on one side, the choices on the other. */
   @media (max-width: 1000px) and (min-width: 600px) and (max-height: 500px) {

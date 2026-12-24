@@ -458,6 +458,59 @@ const CASES = {
     }
   },
 
+  /** Somebody has moved the texts: the same words on the same lines, each text exactly as far as the app says, nothing cut off, and no letter outside the picture. */
+  async moved(page) {
+    const texts = [2, 32, 93].map(surahText);
+    // The words of a prostration have the longest bar.
+    const clips = [...Array.from({ length: 21 }, (_, k) => [2, 14 * k + 2]), [93, 1], [93, 3], [32, 15]].map(([n, ayah]) => [n, clipOf(texts.find((one) => one.n === n), ayah, 0, 5)]);
+    for (const format of FORMATS) {
+      const seen = await page.evaluate(({ texts, clips, format }) => {
+        const [width, height] = frame.SIZE[format].map((side) => side / 2);
+        const around = 150;
+        let seed = 41;
+        const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+        const some = (far) => ({ x: (random() - 0.5) * far, y: (random() - 0.5) * far });
+        const [wrong, cut] = [[], []];
+        let far = 0;
+        for (const [n, clip] of clips) {
+          const text = texts.find((one) => one.n === n);
+          const usual = { look: 'black', format, arabic: 1, tafsir: 1, showTafsir: true, showNumbers: true };
+          const lines = linesOf(usual, clip, text, width);
+          const all = some(2);
+          for (const [shift, own] of [[{ arabic: all, tafsir: all }, undefined], [null, { arabic: some(0.3), tafsir: some(0.3) }], [{ arabic: some(1), tafsir: some(1) }, { arabic: some(1), tafsir: some(1) }]]) {
+            const [project, one] = [{ ...usual, shift }, { ...clip, shift: own }];
+            const { shift: real } = frame.placesOf(frame.textOf(project, one, text), frame.styleOf(project, mainFace()));
+            const drawn = linesOf(project, one, text, width);
+            const right = (line, k) => {
+              const { x, y } = real[line.verse ? 'arabic' : 'tafsir'];
+              const { x: x0, y: y0, ...rest } = lines[k];
+              far = Math.max(far, Math.abs(x), Math.abs(y));
+              return Object.keys(rest).every((name) => rest[name] === line[name]) && Math.abs(line.x - x0 - x) < 1e-6 && Math.abs(line.y - y0 - (y * height) / width) < 1e-6;
+            };
+            if (drawn.length !== lines.length || !drawn.every(right)) wrong.push([n, clip.spans[0].ayah, shift, own]);
+
+            // The same lines once more on a sheet that is larger than the picture on every side.
+            const { canvas, pen } = canvasOf(width + 2 * around, height + 2 * around);
+            Object.assign(pen, { fillStyle: '#050505', direction: 'rtl', textAlign: 'center', textRendering: 'geometricPrecision' });
+            pen.fillRect(0, 0, canvas.width, canvas.height);
+            pen.fillStyle = '#fff';
+            for (const { line, x, y, size, verse, font } of drawn) {
+              pen.font = verse ? `${size * width}px "Video Hafs"` : `${size * width}px ${font}`;
+              pen.fillText(line, x * width + around, y * width + around);
+            }
+            const free = inkOf(pen.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width);
+            const mine = inkOf(shoot(project, one, text, width).pixels(), width);
+            const inside = free.left > around && free.top > around && free.right < around + width - 1 && free.bottom < around + height - 1;
+            if (!inside || Object.keys(free).some((side) => Math.abs(free[side] - around - mine[side]) > 1)) cut.push([n, clip.spans[0].ayah, free, mine]);
+          }
+        }
+        return { wrong, cut, far };
+      }, { texts, clips, format });
+      check(`moved: every line exactly as far as the app says, ${format}`, seen.wrong.length === 0 && seen.far > 0.2, `${3 * clips.length} screens, up to ${Math.round(100 * seen.far)}% of the picture ${JSON.stringify(seen.wrong.slice(0, 2))}`);
+      check(`moved: no letter is cut off, ${format}`, seen.cut.length === 0, `${seen.cut.length} ${JSON.stringify(seen.cut.slice(0, 2))}`);
+    }
+  },
+
   async fresh(page) {
     const seen = await page.evaluate(({ duha, clip }) => {
       const usual = { look: 'paper', format: 'tall', arabic: 1, tafsir: 1, showTafsir: true, showNumbers: true };
@@ -471,6 +524,9 @@ const CASES = {
         'an own size like the usual one': [usual, { ...clip, size: { arabic: 1, tafsir: 1 } }],
         'a smaller verse in this part': [usual, { ...clip, size: { arabic: 0.9, tafsir: 1 } }],
         'a larger meaning in this part': [usual, { ...clip, size: { arabic: 1, tafsir: 1.1 } }],
+        'both texts moved in the whole video': [{ ...usual, shift: { arabic: { x: 0, y: 0.1 }, tafsir: { x: 0, y: 0.1 } } }, clip],
+        'the meaning moved in this part': [usual, { ...clip, shift: { arabic: { x: 0, y: 0 }, tafsir: { x: 0, y: 0.01 } } }],
+        'moved there and back': [{ ...usual, shift: { arabic: { x: 0, y: 0.1 }, tafsir: { x: 0, y: 0.1 } } }, { ...clip, shift: { arabic: { x: 0, y: -0.1 }, tafsir: { x: 0, y: -0.1 } } }],
         'one letter in the meaning': [usual, { ...clip, text: clip.text.replace('ن', 'م') }],
         'a new line in the meaning': [usual, { ...clip, text: clip.text.replace(' ', '\n') }],
         'a new line without a word yet': [usual, { ...clip, text: `${clip.text}\n\n` }],
@@ -485,7 +541,7 @@ const CASES = {
       for (const [name, [project, one, back]] of Object.entries(changes)) {
         const changed = compare(shoot(project, one, duha, 540, back).pixels(), first).most;
         const again = compare(shoot(usual, clip, duha, 540).pixels(), first).most;
-        if (again !== 0 || (changed === 0) !== ['another verse with the same words', 'an own size like the usual one', 'a new line without a word yet'].includes(name)) same.push([name, changed, again]);
+        if (again !== 0 || (changed === 0) !== ['another verse with the same words', 'an own size like the usual one', 'moved there and back', 'a new line without a word yet'].includes(name)) same.push([name, changed, again]);
       }
       // 300 other screens, more than any cache holds, then the first one again.
       for (let k = 0; k < 300; k++) shoot(usual, { ...clip, text: `${k} سەد` }, duha, 200);

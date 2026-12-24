@@ -59,8 +59,8 @@ export const wordsOf = (clips: readonly Clip[]): string[] =>
 /** Clips with the same Arabic words look the same. */
 export function expectAlike(clips: readonly Clip[]): void {
   const looks = new Map<string, string>();
-  for (const { spans, text, size, check } of clips) {
-    const [words, look] = [JSON.stringify(spans), JSON.stringify([text, size, check.includes('text')])];
+  for (const { spans, text, size, shift, check } of clips) {
+    const [words, look] = [JSON.stringify(spans), JSON.stringify([text, size, shift, check.includes('text')])];
     expect(look, words).toBe(looks.get(words) ?? look);
     looks.set(words, look);
   }

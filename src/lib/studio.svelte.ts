@@ -1,15 +1,18 @@
 import { loadSurahs, loadText } from './data';
-import { approve, canSplit, clipAt, goesOn, isRushed, joinNext, moveEdge, passOn, retime, setSize, setText, splitAt, splitClip } from './edit';
+import { approve, canSplit, clipAt, dropShifts, goesOn, isRushed, joinNext, moveEdge, passOn, retime, setShift, setSize, setText, splitAt, splitClip } from './edit';
 import { doubt, loadVoice, soundOf, type Step } from './make';
 import { keepPeaks, peaksOf } from './peaks';
 import { savePrefs } from './prefs';
+import { isUsual } from './render/place';
 import { fadeOut } from './sound/fade';
 import { quietest } from './sound/pauses';
 import { Player } from './sound/player';
 import { getBlob, getProject, putBlob, saveProject } from './store';
 import { listen, tell } from './tabs';
-import type { Background, Clip, Peaks, Project, Reciter, Sizes, Surah, SurahText } from './types';
+import type { Background, Clip, Peaks, Project, Reciter, Shifts, Sizes, Surah, SurahText } from './types';
 
+/** With these, the next video begins as this one. */
+const STYLE = ['look', 'format', 'arabic', 'tafsir', 'shift', 'showTafsir', 'showNumbers', 'font'] as const;
 const SAVE_AFTER = 500;
 /** Seconds after which moving markers are put exactly on the sound again. */
 const STRETCH = 4;
@@ -222,8 +225,12 @@ export class Studio {
   restyle(patch: Partial<Project>, group = ''): void {
     const now = Object.keys(patch).map((key) => this.project[key as keyof Project] ?? null);
     if (JSON.stringify(now) !== JSON.stringify(Object.values(patch))) this.change(patch, group);
-    const { look, format, arabic, tafsir, showTafsir, showNumbers, font } = this.project;
-    savePrefs({ look, format, arabic, tafsir, showTafsir, showNumbers, font: font ?? null });
+    this.#keepStyle();
+  }
+
+  #keepStyle(): void {
+    const { look, format, arabic, tafsir, shift, showTafsir, showNumbers, font } = this.project;
+    savePrefs({ look, format, arabic, tafsir, shift: shift ?? null, showTafsir, showNumbers, font: font ?? null });
   }
 
   undo(): void {
@@ -237,8 +244,10 @@ export class Studio {
   #step(from: Project[], to: Project[], keep: (from: Project[], to: Project[]) => void): void {
     const project = from.at(-1);
     if (!project) return;
-    keep(from.slice(0, -1), [...to, this.project]);
+    const old = this.project;
+    keep(from.slice(0, -1), [...to, old]);
     this.#show(project);
+    if (STYLE.some((name) => old[name] !== project[name])) this.#keepStyle(); // what somebody has taken back must not return in the next video
     this.#saveSoon();
   }
 
@@ -307,6 +316,19 @@ export class Studio {
   resize(which: keyof Sizes, to: Sizes): void {
     const clips = setSize(this.clips, this.clip.id, to);
     if (clips !== this.clips) this.change({ clips }, `${which}:${this.clip.id}`);
+  }
+
+  /** The person moves the texts: in the whole video, or only in the clip with this id. */
+  shift(id: string | null, to: Shifts, group = ''): void {
+    if (id === null) return this.restyle({ shift: isUsual(to) ? null : to }, group);
+    const clips = setShift(this.clips, id, to);
+    if (clips !== this.clips) this.change({ clips }, group);
+  }
+
+  /** No clip has a place of its own any more. */
+  dropShifts(): void {
+    const clips = dropShifts(this.clips);
+    if (clips !== this.clips) this.change({ clips });
   }
 
   /** Gives the Kurdish words after `caret` to the next part of the same verse. False when there is none, no word before or after `caret`, or when some of them belong to the verse before. */

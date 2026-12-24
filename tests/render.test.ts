@@ -333,6 +333,12 @@ describe('textOf', () => {
     expect(textOf(shown, clipOf(duha, 3), duha).size).toBeUndefined();
   });
 
+  it('takes the own place of the clip along', () => {
+    const shift = { arabic: { x: 0, y: 0.1 }, tafsir: { x: 0.02, y: 0.1 } };
+    expect(textOf(shown, clipOf(duha, 3, { shift }), duha).shift).toEqual(shift);
+    expect(textOf(shown, clipOf(duha, 3), duha).shift).toBeUndefined();
+  });
+
   it('takes the lines of the person along, but nothing that comes before the next word', () => {
     const drawn = (text: string) => textOf(shown, clipOf(duha, 1, { text }), duha).tafsir;
     expect(drawn('یەک\nدوو\n\nسێ')).toBe('یەک\nدوو\n\nسێ');

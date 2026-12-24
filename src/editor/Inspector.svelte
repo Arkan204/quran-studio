@@ -10,6 +10,7 @@
   import SizeButtons from '../ui/SizeButtons.svelte';
   import Stepper from '../ui/Stepper.svelte';
   import CloseWave from './CloseWave.svelte';
+  import { byKey, held } from '../ui/keys';
   import { nameOf } from '../ui/label';
   import Words from './Words.svelte';
 
@@ -47,11 +48,6 @@
     if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey)) return;
     event.preventDefault();
     if (!event.repeat && canCut) cut('parted');
-  }
-
-  /** A key that is held down too long presses a button once. The next press would already be for something else. */
-  function held(event: KeyboardEvent): void {
-    if (event.repeat && event.key === 'Enter') event.preventDefault();
   }
 
   /**
@@ -111,7 +107,6 @@
     onlyOnce(event);
   }
 
-  const byKey = ({ detail }: MouseEvent): boolean => detail === 0;
 
   /** Other buttons have moved under the pointer now, and the second click of a double click is not for them. */
   function onlyOnce(event: MouseEvent): void {

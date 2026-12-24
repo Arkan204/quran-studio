@@ -13,6 +13,8 @@ const duha = surahText(93);
 const bakara = surahText(2);
 const short = [clipOf(duha, 1, 0, 1.5), clipOf(duha, 3, 1.5, 3)];
 const sized = [clipOf(duha, 1, 0, 1.5, { size: { arabic: 0.6, tafsir: 1.3 } }), short[1]];
+const lower = { arabic: { x: 0, y: 0.14 }, tafsir: { x: 0, y: 0.14 } };
+const moved = [clipOf(duha, 1, 0, 1.5, { shift: { arabic: { x: -0.1, y: -0.3 }, tafsir: { x: 0.12, y: 0.2 } } }), short[1]];
 const long = [clipOf(bakara, 282, 0, 3, { spans: [{ ayah: 282, from: 0, to: 12 }], text: bakara.tafsir[281].short.slice(0, 137) })];
 const own = { back: { kind: 'image', blob: 'back', dim: 0.45, place: 0.2 } };
 const glass = { look: 'dawn', format: 'wide', back: { kind: 'image', blob: 'back', dim: 0.2 } };
@@ -24,6 +26,8 @@ const CASES = [
   { name: 'wide, 1080p', project: projectOf(duha, short, { format: 'wide', look: 'dawn' }), text: duha, size: 1080, fps: 30 },
   { name: 'another font, square, 720p', project: projectOf(duha, short, { format: 'square', font: { id: 'ruqaa' } }), text: duha, size: 720, fps: 30 },
   { name: 'own sizes in one part, tall, 720p', project: projectOf(duha, sized), text: duha, size: 720, fps: 30 },
+  { name: 'moved texts, tall, 720p', project: projectOf(duha, moved, { shift: lower }), text: duha, size: 720, fps: 30 },
+  { name: 'moved texts on a picture, wide, 720p', project: projectOf(duha, moved, { shift: lower, format: 'wide', ...own }), text: duha, size: 720, fps: 30, back: 'photo' },
   { name: 'own picture, tall, 1080p', project: projectOf(duha, short, own), text: duha, size: 1080, fps: 30, back: 'photo' },
   { name: 'see-through picture, wide, 720p', project: projectOf(duha, short, glass), text: duha, size: 720, fps: 30, back: 'glass' }
 ].filter(({ name }) => name.includes(process.argv[2] ?? ''));

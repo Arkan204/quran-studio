@@ -1,4 +1,5 @@
-import type { Clip, Peaks, Sizes, Span, SurahText, Timing } from '../types.ts';
+import { isEqual, isUsual, USUAL } from '../render/place.ts';
+import type { Clip, Peaks, Shifts, Sizes, Span, SurahText, Timing } from '../types.ts';
 import { spanWords, verseWords } from './arabic.ts';
 import { cutPart, isWhole } from './cut.ts';
 import { follow } from './follow.ts';
@@ -10,7 +11,7 @@ import { textsOf } from './texts.ts';
 import { guessTimes } from './time.ts';
 
 // Every function returns a new list in which the untouched clips are the same objects, or the same list when nothing changes.
-// A part that the reciter says several times looks the same every time, so its text, its sizes and its splits change everywhere.
+// A part that the reciter says several times looks the same every time, so its text, its sizes, its place and its splits change everywhere.
 // But he may go on otherwise the next time. Then a join changes only one of the clips, and later there can be clips with some of its words.
 
 const place = (clips: readonly Clip[], id: string): number => clips.findIndex((clip) => clip.id === id);
@@ -24,7 +25,13 @@ const sameSpans = (one: readonly Span[], two: readonly Span[]): boolean =>
 const covers = ({ spans }: Clip, words: readonly Span[]): boolean =>
   words.every(({ ayah, from, to }) => spans.some((span) => span.ayah === ayah && span.from <= from && span.to >= to));
 
-/** A clip with the same words as one of these parts gets its text and its sizes. */
+/** A clip and all others with the same words, in the order of the video. */
+export function showings(clips: Clip[], id: string): Clip[] {
+  const clip = clips[place(clips, id)];
+  return clip ? clips.filter((one) => sameSpans(one.spans, clip.spans)) : [];
+}
+
+/** A clip with the same words as one of these parts gets its text, its sizes and its place. */
 function alike(clip: Clip, parts: readonly Part[]): Clip {
   const part = parts.find(({ spans }) => sameSpans(spans, clip.spans));
   return part ? { ...part, id: clip.id, start: clip.start, end: clip.end, check: marked(part.check, 'time', isGuess(clip)) } : clip;
@@ -238,7 +245,7 @@ function changeText(clips: Clip[], id: string, text: (clip: Clip) => string): Cl
   if (!clip) return clips;
   const own = text(clip);
   const untouched = (one: Clip): boolean => one.text === own && !one.check.includes('text');
-  const same = clips.filter((one) => sameSpans(one.spans, clip.spans));
+  const same = showings(clips, id);
   if (same.every(untouched)) return clips;
   return clips.map((one) => (same.includes(one) && !untouched(one) ? { ...one, text: own, check: marked(one.check, 'text', false) } : one));
 }
@@ -267,11 +274,19 @@ export function passOn(clips: Clip[], id: string, caret: number, text: SurahText
 
 /** Gives the texts of a clip their own sizes, 1 for the usual one. */
 export function setSize(clips: Clip[], id: string, size: Sizes): Clip[] {
-  const clip = clips[place(clips, id)];
-  if (!clip) return clips;
-  const same = clips.filter((one) => sameSpans(one.spans, clip.spans));
+  const same = showings(clips, id);
   if (same.every(({ size: old = { arabic: 1, tafsir: 1 } }) => old.arabic === size.arabic && old.tafsir === size.tafsir)) return clips;
   return clips.map((one) => (same.includes(one) ? { ...one, size } : one));
+}
+
+/** Every clip stands where the whole video has it. */
+export const dropShifts = (clips: Clip[]): Clip[] => (clips.some(({ shift }) => shift) ? clips.map((clip) => (clip.shift ? { ...clip, shift: undefined } : clip)) : clips);
+
+/** Moves the texts of a clip, on top of the shift of the whole video. A clip that stands where the whole video has it needs none. */
+export function setShift(clips: Clip[], id: string, shift: Shifts): Clip[] {
+  const same = showings(clips, id);
+  if (same.every(({ shift: old = USUAL }) => isEqual(old, shift))) return clips;
+  return clips.map((one) => (same.includes(one) ? { ...one, shift: isUsual(shift) ? undefined : shift } : one));
 }
 
 /** The person has looked at a guess and found it right. */

@@ -2,8 +2,9 @@
   import type { Studio } from '../lib/studio.svelte';
   import { language } from '../lib/words.svelte';
   import Icon from '../ui/Icon.svelte';
+  import type { Placing } from './placing.svelte';
 
-  let { studio, onfull }: { studio: Studio; onfull: () => void } = $props();
+  let { studio, placing, onfull }: { studio: Studio; placing: Placing; onfull: () => void } = $props();
   const { t } = $derived(language);
   const RATES = [0.75, 1, 1.25, 1.5];
 
@@ -22,7 +23,8 @@
   <div class="more">
     <button class="small tap rate" aria-label={`${t.speed}: ${language.num(studio.rate)}`} title={t.speed} onclick={nextRate}>{language.num(studio.rate)}×</button>
     <button class="small tap" aria-label={t.full} title={t.full} onclick={onfull}><Icon name="maximize" size={16} /></button>
-    <button class={['small tap', { off: !studio.project.showTafsir }]} dir={language.dir} aria-pressed={studio.project.showTafsir} onclick={() => studio.restyle({ showTafsir: !studio.project.showTafsir })}><Icon name="captions" size={17} />{t.meaning}</button>
+    <button class={['small tap', { off: !studio.project.showTafsir }]} dir={language.dir} aria-label={t.meaning} title={t.meaning} aria-pressed={studio.project.showTafsir} onclick={() => studio.restyle({ showTafsir: !studio.project.showTafsir })}><Icon name="captions" size={17} /><span>{t.meaning}</span></button>
+    <button class={['small tap', { on: placing.open }]} dir={language.dir} aria-label={t.texts} title={t.texts} aria-pressed={placing.open} onclick={() => (placing.open = !placing.open)}><Icon name="move" size={16} /><span>{t.textsShort}</span></button>
   </div>
 </div>
 
@@ -38,5 +40,7 @@
   .small { height: 36px; min-width: 36px; padding: 0 9px; display: flex; align-items: center; justify-content: center; gap: 7px; border-radius: var(--r-m); font-size: 13px; }
   .rate { min-width: 48px; color: var(--dim); }
   .off { color: var(--mute); }
+  .on { background: var(--chosen); }
+  @container (max-width: 600px) { .small span { display: none; } }
   @media (max-height: 740px) { .transport { height: 56px; } }
 </style>
