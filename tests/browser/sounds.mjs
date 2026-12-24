@@ -33,9 +33,10 @@ function certificate() {
 }
 
 async function loaded(url, range) {
+  const { pathname, search } = new URL(url, `https://${HOST}`); // a question can only go to this one server
   for (let left = 5; ; left--) {
     try {
-      const response = await fetch(`https://${HOST}${url}`, { headers: { origin: ORIGIN, ...(range && { range }) }, signal: AbortSignal.timeout(180_000) });
+      const response = await fetch(`https://${HOST}${pathname}${search}`, { headers: { origin: ORIGIN, ...(range && { range }) }, signal: AbortSignal.timeout(180_000) });
       const body = Buffer.from(await response.arrayBuffer());
       const headers = Object.fromEntries(HEADERS.flatMap((name) => (response.headers.has(name) ? [[name, response.headers.get(name)]] : [])));
       return { status: response.status, headers, body };

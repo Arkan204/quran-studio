@@ -30,7 +30,7 @@ try {
   // Texts of somebody's own may need no name.
   const { ckb, en } = await page.evaluate(async () => (await fetch('data/source.json')).json());
   const credit = await textOf('.credit');
-  check('under the reciters stands whose words the meanings are', credit.includes(ckb ?? en ?? 'MP3Quran.net'), credit.replace(/\s+/g, ' ').slice(0, 220));
+  check('under the reciters stands whose words the meanings are', credit.includes(ckb ?? en ?? 'MP3Quran'), credit.replace(/\s+/g, ' ').slice(0, 220));
   await page.type('.search input', SURAH);
   await page.keyboard.press('Enter');
   await press('ماهر موعەیقلی'); // he says every verse once

@@ -31,10 +31,15 @@ it('names every font that is shipped, and no other one', () => {
   const list = (folder: string): string[] => readdirSync(new URL(`../${folder}`, import.meta.url));
   const fonts = list('src/fonts').filter((name) => /\.(woff2|ttf|otf)$/.test(name));
   const terms = allLicences(false); // what the site has, not what is in the folder
-  const named = [...terms.matchAll(/[\w*-]+\.(?:woff2|ttf|otf)\b/g)].map(([name]) => new RegExp(`^${name.replace('.', '\\.').replace('*', '.*')}$`));
+  const named = [...terms.matchAll(/[\w*-]+\.(?:woff2|ttf|otf)\b/g)].map(([name]) => name);
+  // One name can stand for several files: digits-*.woff2
+  const means = (name: string, font: string): boolean => {
+    const [start, end] = name.split('*');
+    return end === undefined ? font === name : font.startsWith(start!) && font.endsWith(end);
+  };
   expect(fonts.length).toBeGreaterThan(10);
-  expect(fonts.filter((font) => !named.some((name) => name.test(font)))).toEqual([]);
-  expect(named.filter((name) => !fonts.some((font) => name.test(font)))).toEqual([]);
+  expect(fonts.filter((font) => !named.some((name) => means(name, font)))).toEqual([]);
+  expect(named.filter((name) => !fonts.some((font) => means(name, font)))).toEqual([]);
   const credits = read('CREDITS.md');
   expect(fonts.filter((font) => !credits.includes(font) && !/^(digits|rega-aso)-/.test(font))).toEqual([]);
 });

@@ -10,7 +10,7 @@ const videos = await videosOf(browser);
 let line = 'good';
 await page.setRequestInterception(true);
 page.on('request', async (request) => {
-  const sound = request.url().includes('cdn.mp3quran.net');
+  const sound = new URL(request.url()).hostname === 'cdn.mp3quran.net';
   if (sound && line === 'slow') await settle(5000);
   await (sound && line === 'broken' ? request.abort('internetdisconnected') : request.continue()).catch(() => {});
 });
