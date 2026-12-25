@@ -60,8 +60,8 @@ These are the promises that the studio makes. A change that breaks one of them i
 | `lib/data.ts` | Loads the texts and checks their hashes |
 | `lib/source.svelte.ts` | Whose words the meanings are, for the two places that name the book |
 | `lib/search/` | Finds verses in Arabic and Kurdish spelling, in a worker |
-| `lib/sound/` | Loads recitations (`recite.ts`), reads MP3 frames (`mp3.ts`, `track.ts`), times (`times.ts`), loudness and pauses (`listen.ts`, `pauses.ts`), plays (`player.ts`), guesses times from pauses when nothing else is possible (`guess.ts`) |
-| `lib/ear/` | Recognises verses in a sound with a small neural network, in a worker |
+| `lib/sound/` | Loads recitations (`recite.ts`) over lines that break (`net.ts`), reads MP3 frames (`mp3.ts`, `track.ts`), times (`times.ts`), loudness and pauses (`listen.ts`, `pauses.ts`), plays (`player.ts`), guesses times from pauses when nothing else is possible (`guess.ts`) |
+| `lib/ear/` | Recognises verses in a sound with a small neural network, in a worker. The page loads the network once, in parts, and keeps it (`files.ts`) |
 | `lib/edit/` | Pure functions on lists of parts: the first cut and what a new video keeps from the open one (`make.ts`), where a verse and its meaning are divided (`stops.ts`, `kurdish.ts` and `match.ts`; `known.ts` for the few places that stand in the data), all changes (`change.ts`), the text at the cursor (`part.ts`), and which part beside a meaning that passes too quickly can give it time (`cure.ts`). When nothing changes they return the same list |
 | `lib/render/` | Draws one picture of the video: `drawFrame` in `frame.ts`, the lines in `layout.ts`, the texts that a person has moved in `place.ts`, the looks in `looks.ts`, the fonts in `fonts.ts`, which also measures how large a font looks |
 | `lib/export/` | Makes the MP4 in a worker. The sound is brought to -16 LUFS there; the preview is not |
@@ -73,7 +73,7 @@ These are the promises that the studio makes. A change that breaks one of them i
 | `lib/device.ts` | What the studio has to know about the phone: an iPhone, or the small browser inside another app |
 | `lib/names.ts`, `lib/render/names.ts` | The surah and the reciter at the top of a video: which words, and where they stand |
 | `lib/report.ts` | The email and the form for a mistake, with the verse in them |
-| `public/sw.js` | Keeps the site on the device for days without internet |
+| `public/sw.js`, `lib/offline.ts` | Keeps the site on the device for days without internet, and when it begins with that |
 
 The files in `public/data` have [a page of their own](data.md).
 
@@ -94,6 +94,18 @@ it before the video is out. [More about it](data.md#making-them-again).
 letters in the Quran text. In a test it named 26 of 26 random passages right, and 91 of 100 verses began within a fifth of
 a second. Whisper large-v3 is ninety times larger, and it made more mistakes with the Quran
 ([the comparison](https://huggingface.co/Abdou/quran-asr-tiny)). No sound is uploaded.
+
+**A weak line is the usual case.** Many people here have a phone and no steady power, and with the power the internet goes for
+some minutes. So no recitation is loaded from zero again: a broken download asks for the missing bytes, waits up to five minutes for
+the line, and says that it is waiting. When it is given up, what has arrived is kept until the page is closed. Only what a person
+can do without is given up earlier: a video can be made with an own sound that nobody has listened to. So when nothing at all comes
+of what listens, the app says so after four seconds, or after a minute and a half when the line is there but nobody answers. On a
+first visit everything that is only for later is loaded after the first video.
+
+**What listens lies in a zip.** Many servers pack a large file on the way, and a browser cannot use a part of what they send then,
+so after a break all 19 MB would come again. A zip they leave as it is. So the build puts the network and its runtime into one each
+(`?packed` in `vite.config.ts`). The app loads them in parts of 2 MB, keeps every part on the device as soon as it is here, and
+unpacks them when it needs them.
 
 **Where a verse is divided.** Kurdish says things in another order than Arabic, so the two texts often don't have their halves in
 the same place. The app weighs the pause marks of the verse, the commas of the meaning, and the words of the two languages that

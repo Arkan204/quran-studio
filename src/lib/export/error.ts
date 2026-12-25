@@ -1,9 +1,9 @@
 /**
  * unsupported: this browser cannot make a video of this size. no-space: the disk is full. long-sound: too long for a browser
  * that has to decode the sound at once. broken-sound, broken-back: the sound or the person's own picture or video cannot be
- * read. cancelled: the person stopped it. failed: anything else.
+ * read. offline: a part of the program did not arrive. cancelled: the person stopped it. failed: anything else.
  */
-export type ExportProblem = 'unsupported' | 'no-space' | 'long-sound' | 'broken-sound' | 'broken-back' | 'cancelled' | 'failed';
+export type ExportProblem = 'unsupported' | 'no-space' | 'long-sound' | 'broken-sound' | 'broken-back' | 'offline' | 'cancelled' | 'failed';
 
 export class ExportError extends Error {
   constructor(

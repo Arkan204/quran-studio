@@ -25,9 +25,14 @@ const pick = async (name) => {
 // A browser that keeps no program asks for every font again.
 await page.evaluateOnNewDocument(() => delete Navigator.prototype.serviceWorker);
 await page.setRequestInterception(true);
-let weak = true;
+/** 'late': the fonts are held back until `answer`. 'off': they do not come. 'good': they do. */
+let line = 'late';
 const held = [];
-page.on('request', (request) => (weak && /(amiri|aref-ruqaa|mirza|noto-kufi-arabic|vazirmatn|zain)-bold/.test(request.url()) ? held.push(request) : request.continue()));
+page.on('request', (request) => {
+  if (line === 'good' || !/(amiri|aref-ruqaa|mirza|noto-kufi-arabic|vazirmatn|zain)-bold/.test(request.url())) return request.continue();
+  if (line === 'off') return request.abort();
+  held.push(request);
+});
 const answer = (part, how) => held.filter((request) => request.url().includes(part) && !request.isInterceptResolutionHandled()).forEach(how);
 
 try {
@@ -56,6 +61,7 @@ try {
   // One of them comes, but without a single Kurdish letter. That is not the fault of the internet.
   const digits = readFileSync(new URL('../../src/fonts/digits-bold.woff2', import.meta.url));
   answer('amiri', (request) => request.respond({ body: digits }));
+  line = 'off'; // every font is asked for some times
   answer('', (request) => request.abort());
   const silent = async () => (await rows()).filter(({ here }) => !here);
   const told = await soon(async () => (await silent()).every(({ says }) => says));
@@ -65,7 +71,7 @@ try {
   check('a font that does not come says why, also to a screen reader', told && all.length === 5 && others.size === 1 && !others.has(amiri), [amiri, ...others].join(' | '));
   await shot('fonts-5-weak');
 
-  weak = false;
+  line = 'good';
   await page.evaluate(() => dispatchEvent(new Event('online')));
   check('when the internet is back, they come by themselves', await soon(async () => (await rows()).every(({ here, says }) => here && !says)), `${(await rows()).filter(({ here }) => here).length} of ${(await rows()).length}`);
 } catch (error) {

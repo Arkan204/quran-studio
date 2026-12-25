@@ -4,17 +4,22 @@ const HERE = new URL('.', self.location.href).pathname;
 const OWN = `quran-studio ${HERE} `; // other pages on the same address have caches too
 const SITE = `${OWN}${new URL(self.location.href).searchParams.get('v')}`;
 const TEXTS = `${OWN}texts`;
+const EAR = `${OWN}ear`; // the page itself keeps there what listens to own sounds, see src/lib/ear/files.ts
 const LISTS = ['data/surahs.json', 'data/reciters.json', 'data/source.json'];
 
 // A new version waits until every tab with the old one is closed: that one still needs its own files.
 self.addEventListener('install', (event) => event.waitUntil(keepProgram()));
 
-/** Keeping it is extra: when there is no room, the site still works with internet. */
+/**
+ * An error ends the installation. Then the version before stays as complete as it is, and the page tries this one again later, see
+ * src/lib/offline.ts. Without room for it that would be of no use, and with internet the site works without a copy, too.
+ */
 async function keepProgram() {
   try {
     await Promise.all([keepFiles(), keep(TEXTS, LISTS)]);
   } catch (error) {
-    console.warn('The site was not kept for days without internet.', error);
+    if (self.registration.active || error?.name !== 'QuotaExceededError') throw error;
+    console.warn('There is no room to keep the site for days without internet.', error);
   }
 }
 
@@ -23,16 +28,19 @@ async function keepFiles() {
   await keep(SITE, await (await fetch('offline.json', { cache: 'no-cache' })).json());
 }
 
+/** One file that does not come stops none of the others: what is here is not loaded again the next time. */
 async function keep(name, files) {
   const cache = await caches.open(name);
-  await Promise.all(files.map(async (file) => (await cache.match(file)) ?? cache.add(file)));
+  const results = await Promise.allSettled(files.map(async (file) => (await cache.match(file)) ?? cache.add(file)));
+  const failed = results.find(({ status }) => status === 'rejected');
+  if (failed) throw failed.reason;
 }
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((names) => Promise.all(names.filter((name) => name.startsWith(OWN) && name !== SITE && name !== TEXTS).map((name) => caches.delete(name))))
+      .then((names) => Promise.all(names.filter((name) => name.startsWith(OWN) && ![SITE, TEXTS, EAR].includes(name)).map((name) => caches.delete(name))))
       .then(() => self.clients.claim())
   );
 });
@@ -90,7 +98,7 @@ async function withPolicy(answer) {
 self.addEventListener('fetch', (event) => {
   const { method, url, headers, destination } = event.request;
   const { origin, pathname } = new URL(url);
-  if (method !== 'GET' || origin !== self.location.origin || headers.has('range')) return;
+  if (method !== 'GET' || origin !== self.location.origin || headers.has('range') || pathname.endsWith('.zip')) return;
   const answer = pathname.startsWith(`${HERE}assets/`) ? keptFirst(event) : freshFirst(event, pathname.startsWith(`${HERE}data/`) ? TEXTS : SITE);
   event.respondWith(destination === 'worker' ? withPolicy(answer) : answer);
 });

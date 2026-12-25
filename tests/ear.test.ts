@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { inflateRawSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { RATE } from '../src/lib/ear/features.ts';
 import { findPassage, makeQuran } from '../src/lib/ear/find.ts';
@@ -11,6 +12,7 @@ import { timesOf, type Verse } from '../src/lib/ear/times.ts';
 import { pausesOf } from '../src/lib/sound/pauses.ts';
 import { timingsOf } from '../src/lib/sound/times.ts';
 import type { Peaks, SurahText } from '../src/lib/types.ts';
+import { zipOf } from '../vite.config.ts';
 
 const read = (path: string): Buffer => readFileSync(new URL(path, import.meta.url));
 const json = (path: string) => JSON.parse(read(`../public/data/${path}`).toString());
@@ -36,6 +38,18 @@ describe('listening to an own sound', () => {
   it('uses exactly the network that was tested', () => {
     const hash = createHash('sha256').update(read('../src/lib/ear/quran-asr-tiny.onnx')).digest('hex');
     expect(hash).toBe('58de6db034bb4f6516b3bc1c68e7a0ac4e77abffe603a550ee87b39dcd0c7ac6');
+  });
+
+  it('has its files in a zip that says the truth about them', () => {
+    const file = read('heard/93.costs');
+    const { zip, start, size } = zipOf('93.costs', file);
+    expect(inflateRawSync(zip.subarray(start, start + size)).equals(file)).toBe(true);
+    const end = zip.subarray(-22);
+    const list = zip.subarray(end.readUInt32LE(16));
+    expect([zip, list, end].map((part) => part.readUInt32LE(0).toString(16))).toEqual(['4034b50', '2014b50', '6054b50']);
+    expect([end.readUInt16LE(10), end.readUInt32LE(12)]).toEqual([1, list.length - 22]);
+    expect([list.readUInt32LE(20), list.readUInt32LE(24), list.toString('utf8', 46, list.length - 22)]).toEqual([size, file.length, '93.costs']);
+    expect(zip.subarray(4, start).equals(Buffer.concat([list.subarray(6, 32), Buffer.from('93.costs')]))).toBe(true);
   });
 
   it('reads the letters of the Quran text, not its vowels and signs', () => {

@@ -105,7 +105,8 @@ The first one writes the index of the search again.
 ```
 
 - `size` is the size in bytes of the sound file that the times belong to. When the file on the server has another size,
-  somebody has replaced it, and the app refuses it: times that do not belong to the sound would show the wrong verse.
+  somebody has replaced it, and the app refuses it: times that do not belong to the sound would show the wrong verse. Every week
+  GitHub asks for the sizes of another quarter of the files (`scripts/check-recitations.mjs`), so we hear about it, too.
 - `mixed` says that some seconds in the middle of the file have another bit rate.
 - A **run** is a row of words of one verse that are said one after another: the verse, its first word (counted from 0), the
   pause before it, and how long every word lasts. All times are hundredths of a second. The pause of the first run is counted

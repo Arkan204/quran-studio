@@ -11,6 +11,7 @@
   import type { Studio } from '../lib/studio.svelte';
   import type { ExportOptions, ExportProgress, Project, Reciter, SurahText } from '../lib/types';
   import { language, titleOf } from '../lib/words.svelte';
+  import { stayAwake } from '../ui/awake';
   import Dialog from '../ui/Dialog.svelte';
   import Icon from '../ui/Icon.svelte';
   import Inside from '../ui/Inside.svelte';
@@ -85,24 +86,7 @@
     };
   });
 
-  // The screen going to sleep would slow the work down or stop it. The browser lets go of it whenever another app is in front.
-  $effect(() => {
-    if (!busy) return;
-    let lock: WakeLockSentinel | null | undefined;
-    let over = false;
-    const hold = async (): Promise<void> => {
-      if (document.visibilityState !== 'visible') return;
-      lock = await navigator.wakeLock?.request('screen').catch(() => null);
-      if (over) void lock?.release();
-    };
-    void hold();
-    document.addEventListener('visibilitychange', hold);
-    return () => {
-      over = true;
-      document.removeEventListener('visibilitychange', hold);
-      void lock?.release();
-    };
-  });
+  $effect(() => (busy ? stayAwake() : undefined));
 
   const finished = (blob: Blob, name: string): Finished => ({ file: new File([blob], name, { type: blob.type }), url: URL.createObjectURL(blob) });
 
@@ -156,9 +140,10 @@
     problem = '';
     left = '';
     progress = { done: 0, stage: 'sound' };
-    const began = performance.now();
+    let began = performance.now();
     const report = (now: ExportProgress): void => {
       progress = now;
+      if (now.done === 0) began = performance.now(); // waiting for the internet says nothing about the work
       const spent = (performance.now() - began) / 1000;
       if (now.done > 0.04 && spent > 2) left = t.left(language.clock(Math.ceil((spent / now.done) * (1 - now.done))));
     };
@@ -214,7 +199,7 @@
       {/if}
     {:else if progress}
       <div class="work">
-        <p role="status">{{ sound: t.workingSound, picture: t.working, finish: t.finishing }[progress.stage]}</p>
+        <p role="status">{progress.waiting ? t.waitingNet : { sound: t.workingSound, picture: t.working, finish: t.finishing }[progress.stage]}</p>
         <div class="track" role="progressbar" aria-valuenow={Math.round(progress.done * 100)} aria-valuemin="0" aria-valuemax="100" aria-label={t.working}><span style:inline-size={`${progress.done * 100}%`}></span></div>
         <p class="numbers"><b>{language.percent(progress.done)}</b><span>{left}</span></p>
         <p class="hint">{t.keepOpen}</p>

@@ -2,6 +2,27 @@
 
 What is new for the people who use the studio. Versions follow [Semantic Versioning](https://semver.org).
 
+## 1.5.0 (2026-12-25)
+
+- Made for weak internet. When the line breaks while something is loading, the studio says that it is waiting, and goes on by itself
+  where it stopped. It waits for about five minutes, so a power cut or a restart of the router costs you nothing.
+- What has arrived of a recitation is kept until you close the page. When you stop the loading and try again, only the rest is
+  loaded, also when you choose fewer verses of the same surah.
+- To recognise the verses in a sound of your own, the studio has to load 19 MB. Now it loads them only once, and they stay on your
+  device. When you close the page in the middle, it goes on there the next time. When they do not come, the studio tells you the
+  real reason, and one press tries it again.
+- On your first visit your first video comes first. What keeps the studio on your device for days without internet is loaded after
+  it.
+- The screen of your phone stays on while something is loading.
+- When the program does not come, the page says what you can do. Before, it stayed empty.
+- The list of your videos opens at once, also when a text is still on its way.
+- When MP3Quran.net has replaced a recording, the studio says so. Before, it said that the reciter does not have this surah.
+- When you set the times of the verses by hand, closing the window asks first, so nothing that you have set is lost by a slip. When
+  the sound ends before you have pressed for the last verse, its end counts as the last press.
+- Small repairs: the numbers of the verses may be typed with Persian digits, too; a new surah never shows a verse of the one before;
+  two moves of an edge are two steps of undo, also on a phone; the word for a part that you should check is easier to read.
+- Videos that you saved before look exactly as they did.
+
 ## 1.4.0 (2026-12-25)
 
 - The surah, its verses and the reciter stand in small letters at the top of new videos. Under "Look" you can switch them off with

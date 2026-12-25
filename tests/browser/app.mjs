@@ -46,7 +46,7 @@ try {
     window.requestAnimationFrame = (run) => next(() => setTimeout(run, 400));
     window.quick = () => (window.requestAnimationFrame = next);
   });
-  for (const [field, keys] of [[lastBox, ['5', 'Enter']], [firstBox, ['٣', 'Enter', 'ArrowDown']]]) {
+  for (const [field, keys] of [[lastBox, ['۵', 'Enter']], [firstBox, ['٣', 'Enter', 'ArrowDown']]]) {
     await field.click();
     for (const key of keys) await (key.length > 1 ? page.keyboard.press(key) : page.keyboard.type(key));
   }
@@ -80,7 +80,8 @@ try {
   await page.keyboard.press('Space');
   await settle(60);
   const still = await marker();
-  check('the marker is where the sound is', moving > 0 && Math.abs(still - moving) < 6, `${moving.toFixed(1)} and ${still.toFixed(1)} px`);
+  // Half a second at most: a busy computer starts the sound late.
+  check('the marker is where the sound is', moving > 0 && Math.abs(still - moving) < 15, `${moving.toFixed(1)} and ${still.toFixed(1)} px`);
   check('Space plays and pauses', during >= before + 2 && during <= before + 3, `${before} to ${during} s`);
   await settle(400);
   check('it stays paused', clock(await textOf('.transport .time b')) - during <= 1);

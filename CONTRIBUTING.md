@@ -47,7 +47,7 @@ are short.
 
 They use the real site like a person: they click, type, touch and listen, and they look at the pictures that come out. They
 need `npm run build` first, the internet, Chrome, [FFmpeg](https://ffmpeg.org) (`ffmpeg` and `ffprobe`), and `openssl` for
-`SOUNDS`. When Chrome is not at `/usr/bin/google-chrome`, say where it is: `CHROME=<path>`.
+`SOUNDS` and for the test `weak`. When Chrome is not at `/usr/bin/google-chrome`, say where it is: `CHROME=<path>`.
 
     npm run test:browser -- lines phone       only the tests whose name holds one of these
     npm run test:browser -- -speed            all but these

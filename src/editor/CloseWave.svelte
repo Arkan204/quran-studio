@@ -12,7 +12,6 @@
   let height = $state(0);
   /** The view stands still while an edge is dragged, so the edge stays under the pointer. */
   let held = $state.raw<{ from: number; to: number } | null>(null);
-  let drags = 0;
 
   const view = $derived(held ?? { from: studio.clip.start - AROUND, to: studio.clip.end + AROUND });
   const place = (time: number) => ((time - view.from) / (view.to - view.from)) * 100;
@@ -28,7 +27,7 @@
     held = view;
     const perPixel = (view.to - view.from) / width;
     const from = studio.clip[side];
-    const group = `drag-close-${++drags}`;
+    const group = studio.newDrag();
     drag(event, (next) => studio.edge(side, from + (next.clientX - event.clientX) * perPixel, next.altKey ? 0 : 0.04, group), () => (held = null));
   }
 

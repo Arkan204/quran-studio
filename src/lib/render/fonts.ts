@@ -1,5 +1,6 @@
 import hafs from '../../fonts/Hafs.ttf?url';
 import noto from '../../fonts/noto-sans-arabic-bold.woff2?url';
+import { download, together, type Waiting } from '../sound/net.ts';
 import { TAFSIR } from './layout.ts';
 
 /** Another main font for the meaning, for a site of your own: the file in src/fonts/own, see docs/data.md. This repository has none. */
@@ -68,8 +69,8 @@ let loading: Promise<void> | null = null;
 let ready = false;
 
 /** Loads the fonts that every video needs once, in a window or in a worker. After a failure the next call tries again. */
-export function loadVideoFonts(): Promise<void> {
-  loading ??= load().catch((cause: unknown) => {
+export function loadVideoFonts(onwait?: Waiting['onwait']): Promise<void> {
+  loading ??= load(onwait).catch((cause: unknown) => {
     loading = null;
     throw new FontError('load', { cause });
   });
@@ -84,9 +85,13 @@ export function needFonts(): void {
 /** A worker has no document; there the fonts belong to the worker itself. */
 const shelf = (): FontFaceSet => ('document' in globalThis ? document : (globalThis as unknown as FontFaceSource)).fonts;
 
-async function load(): Promise<void> {
-  const fonts = Object.entries(FILES).map(([name, url]) => new FontFace(name, `url("${url}")`));
-  fonts.push(new FontFace(HAMZA.name, `url("${noto}")`, { unicodeRange: HAMZA.range }));
+/** With an address a FontFace would try it once, and wait for ever when the line hangs. */
+async function load(onwait: Waiting['onwait']): Promise<void> {
+  const next = together(onwait);
+  const fetched = (url: string): Promise<ArrayBuffer> => download(url, {}, { onwait: next(), anew: true }).then(({ blob }) => blob.arrayBuffer());
+  const files = await Promise.all(Object.entries(FILES).map(async ([name, url]) => [name, await fetched(url)] as const));
+  const fonts = files.map(([name, bytes]) => new FontFace(name, bytes));
+  fonts.push(new FontFace(HAMZA.name, files.find(([name]) => NOTO === `"${name}"`)![1], { unicodeRange: HAMZA.range }));
   await Promise.all(fonts.map((font) => font.load()));
   for (const font of fonts) shelf().add(font);
   if (own) main = { ...main, lower: thousandths(middleOf(measure('', '"Video Own"'), 'fontBoundingBox') - middleOf(measure('', NOTO), 'fontBoundingBox')) };
@@ -160,7 +165,7 @@ export async function openFace(name: string, blob: Blob): Promise<Face> {
 
 const thousandths = (value: number): number => Math.round(value * 1000) / 1000;
 
-/** So large that it does not matter when the browser rounds the heights. */
+/** Chrome still rounds the heights here, to a 64th of the size. All fonts got their sizes that way, so another number would change old videos. */
 const LARGE = 2048;
 
 /** The answer is in pixels at the font size LARGE. */

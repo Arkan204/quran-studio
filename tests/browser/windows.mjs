@@ -1,7 +1,7 @@
 // What a slip of the hand must not destroy: marking words, Back and Escape while a video is being made, a voice that comes
 // late or not at all, two sounds at once. Run: npm run build, then npm run test:browser windows
 import { check, finish, open, URL_, videosOf } from './chrome.mjs';
-import { settle, waysOf } from './ways.mjs';
+import { hurry, settle, waysOf } from './ways.mjs';
 
 const { browser, page, problems, shot } = await open();
 const { count, textOf, has, press, find, make, made, kept } = waysOf(page);
@@ -27,6 +27,7 @@ try {
       return play.call(this);
     };
   });
+  await page.evaluateOnNewDocument(hurry);
   await make('93');
 
   // Marking words with the mouse
@@ -70,9 +71,11 @@ try {
   check('a sample that does not come says so, and no row moves', (await rows()) === before, await textOf('.body .problem'));
 
   // A new voice that does not come
+  await page.evaluate(() => (window.hurried = true));
   await voice('یاسر دەوسەری');
   await press('ئایەت', '.tabs');
   await page.waitForSelector('.tabs .missed', { timeout: 40_000 });
+  await page.evaluate(() => (window.hurried = false));
   check('a voice that did not come leaves a sign on its tab', !(await has('.tabs .busy')));
   await press('ڤیدیۆکە دابەزێنە');
   await settle(300);

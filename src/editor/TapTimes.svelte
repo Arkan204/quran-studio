@@ -26,6 +26,10 @@
   let marks = $state.raw<number[]>([]);
   let time = $state(0);
   let playing = $state(false);
+  /** Somebody wants to close the window, and the marks would be lost. */
+  let leaving = $state(false);
+  /** The sound was heard to its end, and verses are still missing. */
+  let over = false;
   let canvas: HTMLCanvasElement;
   let width = $state(0);
   let frame = 0;
@@ -37,7 +41,12 @@
 
   $effect(() => {
     player.load(studio.sound);
-    player.onend = () => (playing = false);
+    player.onend = () => {
+      playing = false;
+      // Whoever does not press at the end of the last verse means the end of the sound.
+      if (marks.length === ayahs.length) marks = [...marks, length];
+      else over = true;
+    };
     return () => {
       cancelAnimationFrame(frame);
       player.destroy();
@@ -55,7 +64,10 @@
 
   async function toggle(): Promise<void> {
     if (playing) player.pause();
-    else await player.play();
+    else {
+      if (over) rewind(); // or it would begin anew, and the next mark would come long before the last one
+      await player.play();
+    }
     playing = player.playing;
     cancelAnimationFrame(frame);
     tick();
@@ -72,17 +84,28 @@
     if (done) void toggle();
   }
 
-  function back(): void {
-    marks = marks.slice(0, -1);
+  /** Goes to a moment before the last mark. */
+  function rewind(): void {
+    over = false;
     player.seek(Math.max(0, (marks.at(-1) ?? 0) - REWIND));
     time = player.time;
+  }
+
+  function back(): void {
+    marks = marks.slice(0, -1);
+    rewind();
     if (!playing) void toggle();
   }
 
   function again(): void {
     marks = [];
-    player.seek(0);
-    time = 0;
+    rewind();
+  }
+
+  function leave(): void {
+    if (marks.length === 0) return onclose();
+    if (playing) void toggle();
+    leaving = true;
   }
 
   function finish(): void {
@@ -93,7 +116,7 @@
   }
 
   function keys(event: KeyboardEvent): void {
-    if (event.code !== 'Space' && event.key !== 'Enter' && event.key !== 'Backspace') return;
+    if (leaving || (event.code !== 'Space' && event.key !== 'Enter' && event.key !== 'Backspace')) return;
     if (event.key === 'Enter' && done) return;
     event.preventDefault();
     if (event.repeat) return;
@@ -105,7 +128,7 @@
 
 <svelte:window onkeydown={keys} />
 
-<Dialog title={t.tapTitle} width="720px" {onclose}>
+<Dialog title={t.tapTitle} width="720px" onclose={leave}>
   <div class="body">
     <p class="hint">{t.tapHint}</p>
     <div class="wave" dir="ltr" bind:clientWidth={width}>
@@ -133,6 +156,15 @@
     </div>
   </div>
 </Dialog>
+{#if leaving}
+  <Dialog title={t.tapTitle} width="440px" onclose={() => (leaving = false)}>
+    <div class="ask">
+      <p>{t.tapLeave}</p>
+      <button class="button solid" onclick={() => (leaving = false)}>{t.stay}</button>
+      <button class="button" onclick={onclose}>{t.leave}</button>
+    </div>
+  </Dialog>
+{/if}
 
 <style>
   .body { padding: 16px 20px 20px; display: flex; flex-direction: column; gap: 14px; overflow: auto; }
@@ -153,4 +185,6 @@
   @media (hover: none) { .big kbd { display: none; } }
   .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
   .count { margin-inline-start: auto; color: var(--dim); }
+  .ask { padding: 16px 20px 20px; display: flex; flex-wrap: wrap; gap: 10px; }
+  .ask p { width: 100%; margin-bottom: 6px; line-height: 1.6; }
 </style>

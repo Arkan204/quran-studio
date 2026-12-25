@@ -13,7 +13,6 @@ export class Placing {
   /** What the person has chosen. It stays while the video is open. */
   #whole = $state(true);
   #which = $state<Which>('both');
-  #drags = 0;
 
   readonly #places = $derived.by(() => {
     const { project, clip, text, style } = this.studio;
@@ -98,7 +97,7 @@ export class Placing {
   grab(): (by: Shift, reach: number) => void {
     const { which } = this;
     const { spots, shift: now } = this.#places;
-    const store = this.#hold(this.#drag());
+    const store = this.#hold(this.studio.newDrag());
     return (by, reach) => store(pushed(spots, now, which, snapped(spots, now, which, by, reach)));
   }
 
@@ -116,17 +115,13 @@ export class Placing {
     if (this.isUsual) return;
     const { project, clip } = this.studio;
     const [whole, part] = [this.#one || this.whole, this.#one || !this.whole];
-    const group = this.#drag(); // one step to undo, also when both change
+    const group = this.studio.newDrag(); // one step to undo, also when both change
     if (whole) this.studio.shift(null, this.#without(project.shift ?? USUAL), group);
     if (part) this.studio.shift(clip.id, this.#without(clip.shift ?? USUAL), group);
   }
 
   #without(shift: Shifts): Shifts {
     return this.which === 'both' ? USUAL : { ...shift, [this.which]: USUAL[this.which] };
-  }
-
-  #drag(): string {
-    return `drag-place-${++this.#drags}`;
   }
 
   get #id(): string | null {

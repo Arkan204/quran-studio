@@ -28,7 +28,6 @@
   let head: HTMLDivElement;
   let canvas = $state<HTMLCanvasElement>();
   let started = false;
-  let drags = 0;
   /** Where the app itself has put the view. Anything else is the person, who wants to see another place. */
   let put = 0;
   let away = false;
@@ -119,7 +118,7 @@
     studio.pause(); // or the next clips would be pulled as soon as the playhead reaches them
     studio.selected = clip.id;
     document.body.style.cursor = 'ew-resize';
-    const group = `drag-line-${++drags}`;
+    const group = studio.newDrag();
     const shift = clip[side] - timeAt(event.clientX);
     drag(event, (next) => studio.edge(side, timeAt(next.clientX) + shift, next.altKey ? 0 : SNAP / scale, group));
   }
@@ -244,7 +243,7 @@
   .fresh { animation: fresh 900ms ease-out; }
   .band { position: absolute; inset-block: 0; border-radius: 5px; background: var(--clip); opacity: 0.6; cursor: pointer; }
   .meaning .band { background: var(--meaning); opacity: 1; }
-  .todo { position: absolute; top: 5px; left: 50%; width: 18px; height: 3px; margin-left: -9px; border-radius: 2px; background: #c97700; }
+  .todo { position: absolute; top: 5px; left: 50%; width: 18px; height: 3px; margin-left: -9px; border-radius: 2px; background: #9a5a00; }
   .grip { position: absolute; inset-block: 0; width: 9px; cursor: ew-resize; touch-action: none; }
   .on .grip { width: 14px; }
   .grip.start { left: 0; }

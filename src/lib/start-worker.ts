@@ -1,4 +1,18 @@
+import { arrived } from './sound/error.ts';
+import { download, type Waiting } from './sound/net.ts';
+
 const starts = new Map<string, string>();
+
+/**
+ * Loads the file of a worker, so that the browser has it when the worker starts. The browser itself would try it only once, and the
+ * line may break in that moment.
+ */
+export async function fetchWorker(file: string, waiting: Waiting = {}): Promise<void> {
+  await arrived(download(new URL(file, document.baseURI).href, {}, { ...waiting, anew: true }), file);
+}
+
+/** Whether a worker has not started because its file did not come. When the file is there but fails, the browser says where. */
+export const isMissing = (event: Event): boolean => !(event instanceof ErrorEvent);
 
 /**
  * Starts a worker under the content security policy of the page. A worker that starts from an address obeys only the headers of

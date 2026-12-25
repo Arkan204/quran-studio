@@ -152,7 +152,7 @@ describe('loading from a server', () => {
     expect(track).toMatchObject({ length: 7000 * FRAME, size: song(7000).length, whole: null });
     expect(asked).toEqual(['bytes=0-16383']);
 
-    const slice = await loadSlice(track, 100, 110, undefined, ignore);
+    const slice = await loadSlice(track, 100, 110, {}, ignore);
     const numbers = await numbersIn(slice);
     expect(slice.start).toBeCloseTo(numbers[0]! * FRAME, 9);
     expect(numbers).toEqual(range(numbers[0]!, numbers[0]! + numbers.length));
@@ -165,15 +165,15 @@ describe('loading from a server', () => {
 
   it('reaches the first and the last frame', async () => {
     const track = await openTrack((await host(song(500))).url);
-    expect((await numbersIn(await loadSlice(track, 0, 1, undefined, ignore)))[0]).toBe(0);
-    expect((await numbersIn(await loadSlice(track, 12, 99, undefined, ignore))).at(-1)).toBe(499);
+    expect((await numbersIn(await loadSlice(track, 0, 1, {}, ignore)))[0]).toBe(0);
+    expect((await numbersIn(await loadSlice(track, 12, 99, {}, ignore))).at(-1)).toBe(499);
   });
 
   it('loads the whole file once when the bit rate changes, and cuts it at the same frames', async () => {
     const { url, asked } = await host(song(3000, (n) => (n % 7 < 3 ? 64 : n % 2 ? 128 : 192)));
     const track = await openTrack(url);
     expect(track.mp3.constant).toBe(false);
-    const slice = await loadSlice(track, 30, 32, undefined, ignore);
+    const slice = await loadSlice(track, 30, 32, {}, ignore);
     const numbers = await numbersIn(slice);
     expect(asked.filter((what) => what === 'all')).toHaveLength(1);
     expect(varies(slice)).toBe(true);
@@ -185,14 +185,14 @@ describe('loading from a server', () => {
     const body = song(4000, (n) => (n > 2000 && n % 5 === 0 ? 64 : 128));
     const track = await openTrack((await host(body)).url);
     expect(track.mp3.constant).toBe(true); // that is what the first frames say
-    const slice = await loadSlice(track, 70, 72, undefined, ignore);
+    const slice = await loadSlice(track, 70, 72, {}, ignore);
     expect((await numbersIn(slice))[0]! * FRAME).toBeCloseTo(slice.start, 9);
   });
 
   it('works with a server that always sends everything', async () => {
     const { url, asked } = await host(song(2000), { parts: false });
     const track = await openTrack(url);
-    const numbers = await numbersIn(await loadSlice(track, 20, 22, undefined, ignore));
+    const numbers = await numbersIn(await loadSlice(track, 20, 22, {}, ignore));
     expect(numbers).toEqual(range(Math.ceil(20 / FRAME), Math.floor(22 / FRAME)));
     expect(asked).toHaveLength(1);
   });
@@ -201,7 +201,7 @@ describe('loading from a server', () => {
     const body = new Uint8Array(Buffer.concat(Array.from({ length: 9000 }, (_, n) => frame(n, 64, n === 0))));
     const track = await openTrack((await host(body)).url);
     expect(track.length).toBeCloseTo(9000 * FRAME, 6);
-    const slice = await loadSlice(track, 200, 202, undefined, ignore);
+    const slice = await loadSlice(track, 200, 202, {}, ignore);
     expect((await numbersIn(slice))[0]! * FRAME).toBeCloseTo(slice.start, 9);
   });
 
@@ -214,7 +214,7 @@ describe('loading from a server', () => {
       new DataView(note.buffer).setUint32(44, count);
       const track = await openTrack((await host(new Uint8Array(Buffer.concat([note, body])))).url);
       expect(track.length).toBeCloseTo(3000 * FRAME, 6);
-      const slice = await loadSlice(track, 60, 62, undefined, ignore);
+      const slice = await loadSlice(track, 60, 62, {}, ignore);
       expect((await numbersIn(slice))[0]! * FRAME).toBeCloseTo(slice.start, 9);
       expect(track.whole).toBeNull();
       server?.close();
@@ -232,7 +232,7 @@ describe('loading from a server', () => {
     };
     for (const [what, pieces] of Object.entries(files)) {
       const track = await openTrack((await host(new Uint8Array(Buffer.concat(pieces)))).url);
-      const slice = await loadSlice(track, 60, 62, undefined, ignore);
+      const slice = await loadSlice(track, 60, 62, {}, ignore);
       expect((await numbersIn(slice))[0]! * FRAME, what).toBeCloseTo(slice.start, 9);
       server?.close();
     }
@@ -242,7 +242,7 @@ describe('loading from a server', () => {
     const body = song(4000);
     const { url, asked, sent } = await host(body, { limit: 700_000 });
     const marks: number[] = [];
-    const { blob, from } = await download(url, { from: 1000, to: 1_500_000 }, undefined, (count) => marks.push(count));
+    const { blob, from } = await download(url, { from: 1000, to: 1_500_000 }, { onbytes: (count) => marks.push(count) });
     expect(from).toBe(1000);
     expect(Buffer.from(await blob.arrayBuffer()).equals(body.subarray(1000, 1_500_000))).toBe(true);
     expect(asked).toEqual(['bytes=1000-1499999', 'bytes=701000-1499999']);
@@ -278,10 +278,10 @@ describe('loading from a server', () => {
       response.on('close', () => (closed = true));
     });
     const caller = new AbortController();
-    const work = codeOf(download(url, {}, caller.signal, () => caller.abort()));
+    const work = codeOf(download(url, {}, { signal: caller.signal, onbytes: () => caller.abort() }));
     expect(await work).toBe('cancelled');
     await expect.poll(() => closed).toBe(true);
-    expect(await codeOf(download(url, {}, caller.signal))).toBe('cancelled');
+    expect(await codeOf(download(url, {}, { signal: caller.signal }))).toBe('cancelled');
   });
 });
 

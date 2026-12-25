@@ -1,8 +1,10 @@
 import type { Face } from '../render/fonts.ts';
 import { SIZE, styleOf, textOf } from '../render/frame.ts';
+import { SoundError } from '../sound/error.ts';
 import { listen } from '../sound/listen.ts';
 import { gainFor } from '../sound/loudness.ts';
-import { startWorker } from '../start-worker.ts';
+import type { Waiting } from '../sound/net.ts';
+import { fetchWorker, startWorker } from '../start-worker.ts';
 import type { ExportOptions, ExportProgress, Format, Project, SurahText } from '../types.ts';
 import { removeOldFiles } from './disk.ts';
 import { ExportError, type ExportProblem } from './error.ts';
@@ -57,10 +59,14 @@ export async function canExport(format: Format = 'tall', options: ExportOptions 
 
 /** Makes the MP4 on this device. Rejects with an ExportError; when `signal` stops it, its code is `cancelled`. */
 export async function exportVideo(job: ExportJob, progress: (now: ExportProgress) => void, signal: AbortSignal): Promise<Blob> {
+  const line: Waiting = { signal, onwait: (waiting) => progress({ done: 0, stage: 'sound', waiting }) };
   progress({ done: 0, stage: 'sound' });
+  await fetchWorker(program, line).catch((cause: unknown) => {
+    throw new ExportError(signal.aborted ? 'cancelled' : 'offline', cause);
+  });
   await removeOldFiles();
   const measured = measuredShare(job);
-  const gain = await gainOf(job.sound, signal, (done) => progress({ done: done * measured, stage: 'sound' }));
+  const gain = await gainOf(job.sound, line, (done) => progress({ done: done * measured, stage: 'sound' }));
   goOn(signal);
   const plan = planFor(job, gain);
   const report = (done: number): void => progress({ done: measured + done * (DRAWN - measured), stage: done < 1 ? 'picture' : 'finish' });
@@ -80,10 +86,11 @@ function goOn(signal: AbortSignal): void {
 }
 
 /** The factor that makes the sound as loud as every video should be. */
-async function gainOf(sound: Blob, signal: AbortSignal, onprogress: (done: number) => void): Promise<number> {
+async function gainOf(sound: Blob, line: Waiting, onprogress: (done: number) => void): Promise<number> {
   try {
-    return gainFor(await listen('loudness', sound, signal, onprogress), LOUDNESS);
-  } catch {
+    return gainFor(await listen('loudness', sound, line, onprogress), LOUDNESS);
+  } catch (error) {
+    if (error instanceof SoundError && error.code === 'offline') throw new ExportError('offline', error);
     return 1; // whether the sound can be read at all is found out when it is needed
   }
 }

@@ -27,6 +27,7 @@ const ckb = {
   clearSearch: 'گەڕانەکە بسڕەوە',
   inText: 'لە ئایەتەکاندا',
   nothing: 'هیچ نەدۆزرایەوە.',
+  searching: 'خەریکی گەڕانین',
   ayah: 'ئایەت',
   ayahN: (n: string) => `ئایەتی ${n}`,
   to: 'تا',
@@ -57,7 +58,11 @@ const ckb = {
   link: 'لینک',
   copyLink: 'لینکەکە کۆپی بکە',
   copied: 'کۆپی کرا',
+  ownOffline: 'نەمانتوانی گوێ لە دەنگەکەت بگرین، چونکە ئینتەرنێت نییە یان زۆر لاوازە. خۆت ئایەتەکان هەڵبژێرە؛ کاتەکان نزیکەیین.',
+  ownDeaf: 'ئەم براوسەرە ناتوانێت ئایەتەکانی ناو دەنگەکەت بناسێتەوە. خۆت هەڵیانبژێرە؛ کاتەکان نزیکەیین.',
   loadingSound: 'دەنگەکە دادەبەزێت',
+  loadingEar: 'ئامرازی گوێگرتن دادەبەزێت، تەنها یەک جار',
+  waitingNet: 'چاوەڕێی ئینتەرنێت دەکەین',
   hearingOwn: 'گوێ لە دەنگەکەت دەگرین',
   readingSound: 'کاتی ئایەتەکان ڕێک دەخرێت',
 
@@ -131,6 +136,8 @@ const ckb = {
   voiceMissed: 'دەنگەکە نەهات',
   voiceComing: (name: string) => `چاوەڕێی دەنگی «${name}» دەکەین.`,
   keepVoice: 'با دەنگی ئێستا بمێنێت',
+  guessOffline: 'نەمانتوانی گوێ لە دەنگەکەت بگرین، چونکە ئینتەرنێت نییە یان زۆر لاوازە. بۆیە کاتەکانی نزیکەیین.',
+  guessDeaf: 'ئەم براوسەرە ناتوانێت ئایەتەکانی ناو دەنگەکەت بناسێتەوە. بۆیە کاتەکانی نزیکەیین.',
   voiceStays: (name: string) => `ڤیدیۆکە بە دەنگی «${name}» دەبێت.`,
 
   meaning: 'تەفسیر',
@@ -216,6 +223,7 @@ const ckb = {
   tapBack: 'هەنگاوێک بگەڕێرەوە',
   tapDone: 'کاتەکان دابنێ',
   tapAgain: 'لە سەرەتاوە',
+  tapLeave: 'ئەو کاتانەی داتناون، لەدەست دەچن.',
 
   exportTitle: 'دابەزاندنی ڤیدیۆ',
   quality: 'کوالێتی',
@@ -249,6 +257,8 @@ const ckb = {
   lookAtThem: 'پیشانم بدە',
 
   errOffline: 'ئینتەرنێت نییە یان زۆر لاوازە. پەیوەندییەکەت تاقی بکەرەوە و دووبارە هەوڵ بدەرەوە.',
+  errKept: 'ئەوەی تا ئێستا دابەزیوە، لەدەست نەچووە.',
+  errChanged: 'تۆماری ئەم قورئانخوێنە لە MP3Quran.net گۆڕاوە، بۆیە کاتەکانی ڕاست نین. قورئانخوێنێکی تر هەڵبژێرە.',
   errMissing: 'ئەم قورئانخوێنە ئەم ئایەتانەی بە تەواوی نییە. قورئانخوێنێکی تر هەڵبژێرە.',
   errVerse: (ayah: string) => `ئایەتی ${ayah} لە دەنگی ئەم قورئانخوێنەدا تەواو نییە. ئایەتەکانی پێش ئەو یان دوای ئەو هەڵبژێرە، یان قورئانخوێنێکی تر.`,
   errBroken: 'ئەم فایلە ناکرێتەوە. فایلێکی تری دەنگ تاقی بکەرەوە.',
@@ -302,6 +312,7 @@ const en: Words = {
   clearSearch: 'Clear the search',
   inText: 'In the verses',
   nothing: 'Nothing found.',
+  searching: 'Searching',
   ayah: 'Verse',
   ayahN: (n) => `Verse ${n}`,
   to: 'to',
@@ -332,7 +343,11 @@ const en: Words = {
   link: 'Link',
   copyLink: 'Copy the link',
   copied: 'Copied',
+  ownOffline: 'We could not listen to your sound, because there is no internet or it is very weak. Choose the verses yourself; their times will be a guess.',
+  ownDeaf: 'This browser cannot recognise the verses in your sound. Choose them yourself; their times will be a guess.',
   loadingSound: 'Getting the recitation',
+  loadingEar: 'Getting the listening tool, only once',
+  waitingNet: 'Waiting for the internet',
   hearingOwn: 'Listening to your sound',
   readingSound: 'Timing the verses',
 
@@ -406,6 +421,8 @@ const en: Words = {
   voiceMissed: 'The sound did not arrive',
   voiceComing: (name) => `Waiting for the sound of “${name}”.`,
   keepVoice: 'Keep the sound I have',
+  guessOffline: 'We could not listen to your sound, because there is no internet or it is very weak. So its times are a guess.',
+  guessDeaf: 'This browser cannot recognise the verses in your sound. So its times are a guess.',
   voiceStays: (name) => `The video will have the sound of “${name}”.`,
 
   meaning: 'Meaning',
@@ -491,6 +508,7 @@ const en: Words = {
   tapBack: 'One step back',
   tapDone: 'Use these times',
   tapAgain: 'Start over',
+  tapLeave: 'The times that you have set will be lost.',
 
   exportTitle: 'Download the video',
   quality: 'Quality',
@@ -524,6 +542,8 @@ const en: Words = {
   lookAtThem: 'Show me',
 
   errOffline: 'There is no internet, or it is very weak. Check your connection and try again.',
+  errKept: 'What has arrived so far is not lost.',
+  errChanged: 'This recording has changed at MP3Quran.net, so its times are no longer right. Choose another reciter.',
   errMissing: 'This reciter does not have all of these verses. Choose another reciter.',
   errVerse: (ayah) => `Verse ${ayah} is not complete in this recording. Choose the verses before it or after it, or another reciter.`,
   errBroken: 'This file cannot be opened. Try another sound file.',

@@ -1,7 +1,7 @@
 // A slow server, a server with an error, and a new version that is met over a slow line: the site must open from the kept
-// copy each time, and the kept page must always have its program. It starts its own server.
+// copy each time, and the kept page must always have its program. What listens to own sounds stays. It starts its own server.
 // Run: npm run build, then npm run test:browser late
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve } from 'node:path';
 import { check, finish, open } from './chrome.mjs';
@@ -16,6 +16,9 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '
 const state = { wait: 0, bad: '', fresh: false };
 const [, program] = /assets\/(index-[^"]+\.js)/.exec(readFileSync(join(DIST, 'index.html'), 'utf8'));
 const renamed = program.replace('index-', 'index-new-');
+/** What listens to own sounds. The app keeps it in parts, in a place of its own. */
+const EAR = 'quran-studio / ear';
+const zip = `assets/${readdirSync(join(DIST, 'assets')).find((name) => name.endsWith('.zip'))}`;
 const inNew = (text) => text.replaceAll(program, renamed);
 
 function answerOf(path) {
@@ -42,7 +45,8 @@ const close = () => new Promise((done) => (server.close(done), cut()));
 
 await listen();
 const { browser, page, problems, shot } = await open();
-const { ready } = waysOf(page);
+const { keepAtOnce, ready } = waysOf(page);
+await keepAtOnce();
 
 /** Seconds until the start screen can be used, or Infinity. */
 async function opens(limit) {
@@ -62,20 +66,37 @@ async function opens(limit) {
 /** The program of the kept page, and how many of its files are kept too. */
 const kept = () =>
   page.evaluate(async () => {
-    const [name] = (await caches.keys()).filter((key) => key.startsWith('quran-studio ') && !key.endsWith(' texts'));
+    const [name] = (await caches.keys()).filter((key) => key.startsWith('quran-studio ') && !/ (texts|ear)$/.test(key));
     const cache = await caches.open(name);
     const files = [...(await (await cache.match('./', { ignoreVary: true })).text()).matchAll(/assets\/[^"]+/g)].map(([file]) => file);
     const there = (await Promise.all(files.map((file) => cache.match(file, { ignoreVary: true })))).filter(Boolean).length;
     return { program: files.find((file) => file.includes('index-') && file.endsWith('.js')), whole: there === files.length };
   });
 const keptIs = async (name) => (await kept()).whole && (await kept()).program === `assets/${name}`;
+/** The places that have something of it. */
+const earIn = () =>
+  page.evaluate(async () => {
+    const places = [];
+    for (const name of await caches.keys()) if ((await (await caches.open(name)).keys()).some(({ url }) => url.includes('.zip'))) places.push(name);
+    return places.join();
+  });
 
 try {
+  state.bad = 'licences.txt'; // the last one of the files that are kept, so the page itself does not need it
   await page.goto(SITE);
   await page.waitForSelector('.four .row');
+  await settle(2000);
+  check('as long as one file does not come the site is not kept', await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.active == null));
+  state.bad = '';
   await ready();
   await settle(1500);
-  check('the first visit keeps the site with its program', await keptIs(program));
+  check('the first visit keeps the site with its program, also when that needs more than one try', await keptIs(program));
+  await page.evaluate(async (name, file) => {
+    await (await fetch(file)).blob(); // over public/sw.js, which must leave it to the app
+    await (await caches.open(name)).put(`${file}?0`, new Response('a part'));
+  }, EAR, zip);
+  await settle(500);
+  check('what listens to own sounds is not kept a second time', (await earIn()) === EAR, await earIn());
   const usual = await opens(20);
   check('it opens', usual < Infinity, `${usual.toFixed(1)} s`);
 
@@ -102,6 +123,7 @@ try {
   check('a new version over a slow line: the kept one opens meanwhile', opened.endsWith(program), opened);
   for (let k = 0; k < 80 && !(await keptIs(renamed)); k++) await settle(500);
   check('and the new one is kept when all of it has come', await keptIs(renamed), (await kept()).program);
+  check('what listens to own sounds stays, because it is still the same', (await earIn()) === EAR, await earIn());
 
   await close();
   check('without internet the new version opens', (await opens(15)) < Infinity);

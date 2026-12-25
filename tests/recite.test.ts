@@ -30,12 +30,22 @@ const sound = song(2400);
 const runs = [[0, -1, 50, 300], ...[1, 2, 3, 4, 5, 6].map((ayah) => [ayah, -1, 100, 800])];
 const beginOf = (ayah: number): number => (ayah === 0 ? 0.5 : 4.5 + 9 * (ayah - 1));
 
-/** A web server with the times and the sound. `about` is what the times say about the sound. */
-function serve(about: { size: number; mixed?: true }, sound: Uint8Array<ArrayBuffer>): void {
+type Question = { headers?: { range?: string }; cache?: string };
+
+/**
+ * A web server with the times and the sound. `about` is what the times say about the sound. `other` can choose another sound for a
+ * question, "whole" for all of the sound whatever was asked, or "none" when the line is broken.
+ */
+function serve(about: { size: number; mixed?: true }, sound: Uint8Array<ArrayBuffer>, other: (question: Question, url: string) => Uint8Array<ArrayBuffer> | 'whole' | 'none' | void = () => {}): void {
   vi.stubGlobal('document', { baseURI: SITE });
-  vi.stubGlobal('fetch', async (url: string, { headers }: { headers?: { range?: string } } = {}) => {
+  vi.stubGlobal('fetch', async (url: string, question: Question = {}) => {
+    let { headers } = question;
+    const chosen = other(question, url);
+    if (chosen === 'none') throw new TypeError('Failed to fetch');
     if (url === `${SITE}data/times/somebody/r1.json`) return Response.json({ 112: { ...about, runs } });
     if (url !== 'https://cdn.mp3quran.net/audio/somebody/r1/112.mp3') return new Response('', { status: 404 });
+    if (chosen === 'whole') headers = undefined;
+    else if (chosen) sound = chosen;
     const [, from = '0', to = ''] = /bytes=(\d+)-(\d*)/.exec(headers?.range ?? '') ?? [];
     const part = sound.slice(Number(from), to ? Number(to) + 1 : undefined);
     const place = { 'content-length': String(part.length), 'content-range': `bytes ${from}-${Number(from) + part.length - 1}/${sound.length}` };
@@ -94,7 +104,46 @@ describe('a recitation', () => {
 
   it('is refused when the sound is not the one that was timed', async () => {
     serve({ size: sound.length + 1 }, sound);
-    expect(await codeOf(fetchRecitation(RECITER, 112, 1, 6))).toBe('missing');
+    expect(await codeOf(fetchRecitation(RECITER, 112, 1, 6))).toBe('changed');
+  });
+
+  it('is refused when only what comes after the first bytes is not from the sound that was timed', async () => {
+    const other = song(2500);
+    serve({ size: sound.length }, sound, ({ headers }) => (headers?.range?.startsWith('bytes=0-') ? undefined : other));
+    expect(await codeOf(fetchRecitation(RECITER, 112, 5, 6))).toBe('changed');
+  });
+
+  it('comes from the server itself when the browser still has the start of an older one', async () => {
+    const old = song(2500);
+    let fresh = false;
+    serve({ size: sound.length }, old, ({ cache }) => {
+      fresh ||= cache === 'reload';
+      return fresh ? sound : old;
+    });
+    const recitation = await fetchRecitation(RECITER, 112, 5, 6);
+    expect((await secondOf(recitation)) + recitation.timings[0]!.start).toBeCloseTo(beginOf(5), 2);
+  });
+
+  it('is right when the server sends a part first and everything after that', async () => {
+    serve({ size: sound.length }, sound, ({ headers }) => (headers?.range?.startsWith('bytes=0-') ? undefined : 'whole'));
+    const recitation = await fetchRecitation(RECITER, 112, 5, 5);
+    expect((await secondOf(recitation)) + recitation.timings[0]!.start).toBeCloseTo(beginOf(5), 2);
+  });
+
+  it('waits for its times, too, and says so', async () => {
+    vi.useFakeTimers();
+    let up = false;
+    serve({ size: sound.length }, sound, (_, url) => (!up && url.startsWith(SITE) ? 'none' : undefined));
+    const said: boolean[] = [];
+    let made: Recitation | null = null;
+    void fetchRecitation(RECITER, 112, 5, 5, { onwait: (waiting) => said.push(waiting) }).then((recitation) => (made = recitation));
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(said).toEqual([true]);
+    up = true;
+    await vi.advanceTimersByTimeAsync(6000);
+    vi.useRealTimers();
+    await expect.poll(() => made).not.toBeNull();
+    expect(said).toEqual([true, false]);
   });
 
   it('is refused when the app has no times for it', async () => {

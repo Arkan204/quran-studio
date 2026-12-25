@@ -8,6 +8,7 @@ import vazirmatn from '../fonts/vazirmatn-bold.woff2?url';
 import zain from '../fonts/zain-bold.woff2?url';
 import { loadPrefs, savePrefs } from './prefs';
 import { FontError, loadVideoFonts, mainFace, openFace, OWN_MAIN, unmarked, type Face } from './render/fonts';
+import { download } from './sound/net';
 import { getBlob, putBlob } from './store';
 import type { Font } from './types';
 import { language } from './words.svelte';
@@ -75,9 +76,7 @@ async function load(id: string): Promise<Face> {
     return openFace(name, own);
   }
   try {
-    const answer = await fetch(given.file);
-    if (!answer.ok) throw new Error(`${given.file}: ${answer.status}`);
-    return await openFace(name, await answer.blob());
+    return await openFace(name, (await download(given.file, {}, { anew: true })).blob);
   } catch (cause) {
     throw cause instanceof FontError && cause.code === 'letters' ? cause : new FontError('load', { cause });
   }

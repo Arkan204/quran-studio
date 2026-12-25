@@ -1,8 +1,8 @@
 import { Resampler } from '../export/resample.ts';
 import { decode } from '../sound/decode.ts';
-import { download, loadJson } from '../sound/net.ts';
 import type { Peaks } from '../types.ts';
 import { RATE } from './features.ts';
+import type { Ear } from './files.ts';
 import { findPassage, makeQuran, type Passage } from './find.ts';
 import { hear } from './hear.ts';
 import type { Heard } from './heard.ts';
@@ -12,11 +12,10 @@ import { timesOf, type Timed, type Verse } from './times.ts';
 export type Job =
   | {
       sound: Blob;
-      /** Addresses of the network, of what runs it, and of the text of the Quran. */
-      weights: string;
-      runtime: string;
-      text: string;
       peaks: Peaks;
+      ear: Ear;
+      /** All verses of the Quran. */
+      arabic: string[];
     }
   | { heard: Heard; peaks: Peaks; verses: readonly Verse[] };
 
@@ -42,12 +41,8 @@ self.onmessage = async ({ data: job }: MessageEvent<Job>) => {
   }
 };
 
-async function listen({ sound, peaks, weights, runtime, text }: Extract<Job, { sound: Blob }>): Promise<Listened | null> {
-  const [model, wave, { arabic }] = await Promise.all([
-    download(weights, {}).then(async ({ blob }) => Model.open(new Uint8Array(await blob.arrayBuffer()), runtime)),
-    waveOf(sound, peaks.length, (done) => tell({ done: READY * done })),
-    loadJson(text) as Promise<{ arabic: string[] }>
-  ]);
+async function listen({ sound, peaks, ear, arabic }: Extract<Job, { sound: Blob }>): Promise<Listened | null> {
+  const [model, wave] = await Promise.all([Model.open(ear), waveOf(sound, peaks.length, (done) => tell({ done: READY * done }))]);
   if (!wave) return null;
   const heard = await hear(model, wave, peaks, (done) => tell({ done: READY + (1 - READY) * done }));
   return { heard, passage: findPassage(makeQuran(arabic), heard) };

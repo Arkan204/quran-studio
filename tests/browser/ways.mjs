@@ -7,6 +7,15 @@ const NAME = process.env.VITE_STORE ?? 'quran-studio';
 
 export const settle = (ms = 250) => new Promise((done) => setTimeout(done, ms));
 
+/**
+ * For `evaluateOnNewDocument`: while `window.hurried` is true, the pauses between two tries are over at once. The app waits for
+ * a broken line for five minutes, and no test should.
+ */
+export const hurry = () => {
+  const { setTimeout } = window;
+  window.setTimeout = (work, ms, ...more) => setTimeout(work, window.hurried && ms <= 5000 ? 5 : ms, ...more);
+};
+
 /** Asks until the answer is yes, and gives up after ten seconds: a borrowed machine needs longer than a laptop. */
 export async function soon(question) {
   for (let left = 100; left > 0; left--) {
@@ -179,10 +188,17 @@ export function waysOf(page) {
       return all;
     }, `${NAME}.prefs`, patch);
 
+  /** On a first visit the site is kept behind the first video, or after some minutes. For tests without a video they are over at once. */
+  const keepAtOnce = () =>
+    page.evaluateOnNewDocument(() => {
+      const { setTimeout } = window;
+      window.setTimeout = (work, ms, ...more) => setTimeout(work, ms > 60_000 ? 0 : ms, ...more);
+    });
+
   /** Waits until the program is on the device, so the site also opens without internet. */
   const ready = () => page.evaluate(() => navigator.serviceWorker.ready.then(() => new Promise((done) => (navigator.serviceWorker.controller ? done() : (navigator.serviceWorker.oncontrollerchange = done)))));
 
-  return { count, textOf, has, buttonOf, press, tap, find, upTo, withoutNames, make, made, makeOnPhone, part, longest, point, next, sizes, kept, prefs, ready };
+  return { count, textOf, has, buttonOf, press, tap, find, upTo, withoutNames, make, made, makeOnPhone, part, longest, point, next, sizes, kept, prefs, keepAtOnce, ready };
 }
 
 /** The tool that moves the texts: the picture, the frames on it, what is chosen and what is kept. */

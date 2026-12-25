@@ -146,6 +146,21 @@ try {
   await page.tap('[aria-label="گەڕاندنەوە"]');
   await settle();
   check('one undo takes it back', (await starts()).join() === before.join());
+  // Two drags are two steps to undo, also when a sheet was open between them and the strip was made anew.
+  await part(2);
+  await pull(195, 227, 320);
+  const once = (await starts()).join();
+  await tap('شێواز', 'nav');
+  await tap('باشە', '.sheet');
+  await part(2);
+  await pull(195, 163, 320);
+  const twice = (await starts()).join();
+  await page.tap('[aria-label="گەڕاندنەوە"]');
+  await settle();
+  check('two drags are two steps, also with a sheet between them', once !== twice && (await starts()).join() === once);
+  await page.tap('[aria-label="گەڕاندنەوە"]');
+  await settle();
+  check('the second one takes back the first drag', (await starts()).join() === before.join());
   await part(2);
   await page.touchscreen.tap(188, y + 30);
   await settle(500);

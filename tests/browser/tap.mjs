@@ -1,8 +1,10 @@
 // Setting the times of the verses by hand: a finger presses at the start of every verse, a little late as fingers are.
 // Run: npm run build, then npm run test:browser tap
 import { check, finish, open, URL_ } from './chrome.mjs';
+import { waysOf } from './ways.mjs';
 
 const { browser, page, problems, shot } = await open();
+const { count, textOf, make } = waysOf(page);
 const settle = (ms = 250) => new Promise((done) => setTimeout(done, ms));
 const press = (label) =>
   page.evaluate((wanted) => [...document.querySelectorAll('button')].find((button) => button.textContent.trim().startsWith(wanted)).click(), label);
@@ -12,6 +14,15 @@ const begins = () =>
     const line = all[0].parentElement.getBoundingClientRect();
     return all.map((clip) => (clip.getBoundingClientRect().left - line.left) / line.width);
   });
+const says = (words, timeout = 30_000) => page.waitForFunction((part) => document.querySelector('dialog .big').textContent.includes(part), { timeout }, words);
+const marked = () => textOf('dialog .count');
+/** Opens the window and starts the sound. */
+const begin = async () => {
+  await press('کاتەکان خۆم دادەنێم');
+  await page.waitForSelector('dialog .big');
+  await page.keyboard.press('Space');
+  await says('یەکەم ئایەت دەستی پێ کرد');
+};
 
 try {
   // Surah 97 has 5 verses, and Husary leaves a pause after each one.
@@ -36,17 +47,14 @@ try {
 
   await press('دەنگ');
   await settle();
-  await press('کاتەکان خۆم دادەنێم');
-  await page.waitForSelector('dialog .big');
-  await page.keyboard.press('Space');
-  await page.waitForFunction(() => document.querySelector('dialog .big').textContent.includes('یەکەم ئایەت دەستی پێ کرد'));
+  await begin();
   const began = performance.now();
   for (const [k, at] of [...times, end].entries()) {
     await settle(Math.max(0, 1000 * (at + 0.15) - (performance.now() - began)));
     await page.keyboard.press('Space');
     if (k === 2) await shot('tap');
   }
-  await page.waitForFunction(() => document.querySelector('dialog .big').textContent.includes('کاتەکان دابنێ'));
+  await says('کاتەکان دابنێ');
   await shot('tap-done');
   await page.click('dialog .big');
   await settle(500);
@@ -59,6 +67,49 @@ try {
   await page.click('[aria-label="گەڕاندنەوە"]');
   await settle();
   check('undo brings the ready times back', JSON.stringify(await begins()) === JSON.stringify(before));
+
+  // Closing the window loses the marks, so it asks as soon as there is one.
+  await begin();
+  await page.keyboard.press('Escape');
+  await settle();
+  check('without a mark the window closes at once', (await count('dialog[open]')) === 0);
+  await begin();
+  await page.keyboard.press('Space');
+  await page.keyboard.press('Escape');
+  await settle();
+  check('with a mark it asks first', (await count('dialog[open]')) === 2 && (await textOf('dialog .ask p')).includes('لەدەست دەچن'));
+  await shot('tap-leave');
+  await page.keyboard.press('Space'); // presses the button of the question that has the focus, and sets no mark
+  await settle();
+  check('whoever stays finds the mark still there', (await count('dialog[open]')) === 1 && (await marked()).startsWith('١'), await marked());
+  for (let k = 0; k < 4; k++) await page.keyboard.press('Escape'); // some browsers then close a window by themselves
+  await settle();
+  check('also many presses of Escape do not lose it', (await count('dialog[open]')) >= 1 && (await marked()).startsWith('١'), await marked());
+  if ((await count('dialog[open]')) === 1) await page.keyboard.press('Escape');
+  await settle();
+  await press('بەبێ پاشەکەوتکردن بچۆ دەرەوە');
+  await settle();
+  check('and whoever leaves has the old times', (await count('dialog[open]')) === 0 && JSON.stringify(await begins()) === JSON.stringify(before));
+
+  // The sound is over before the last press. Nothing here depends on how long that takes, so a slow computer may take its time.
+  await make('97:1-2', 'مەحمود خەلیل حوسەری');
+  await press('دەنگ');
+  await settle();
+  await begin();
+  await settle(700);
+  await page.keyboard.press('Space');
+  await says('لێی بدە', 180_000);
+  check('when a verse is still missing the marks stay', (await marked()).startsWith('١'), await marked());
+  await page.keyboard.press('Space');
+  await says('ئایەتی دواتر دەستی پێ کرد');
+  await settle(2500);
+  await page.keyboard.press('Space');
+  await says('کاتەکان دابنێ', 180_000);
+  check('the last verse ends with the sound, without another press', (await marked()).startsWith('٢'), await marked());
+  await page.click('dialog .big');
+  await settle(500);
+  const two = await begins();
+  check('and the second one begins where it was marked', two.length >= 2 && two[0] === 0 && two[1] > 0.1 && two[1] < 0.9, two.map((one) => one.toFixed(2)).join(', '));
 } catch (error) {
   check('the way was walked to its end', false, error.message);
   await shot('tap-stopped');

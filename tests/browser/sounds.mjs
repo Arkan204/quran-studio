@@ -69,21 +69,73 @@ export async function answerTo(url, range = '', folder = process.env.SOUNDS) {
   }
 }
 
-/** Gives the switches with which Chrome gets the recitations from here. The server ends with the test. */
-export async function soundsFrom(folder) {
+/** Bytes that go over a slow line at once. */
+const PIECE = 16 * 1024;
+
+/** A line that can be slow and can break. */
+export class Line {
+  /** Bytes a second. */
+  rate = Infinity;
+  up = true;
+  /** The server has replaced every recording by a longer one. */
+  longer = false;
+  /** The ranges that were asked for, as [first byte, last byte]. */
+  asked = [];
+  #sockets = new Set();
+
+  carry(socket) {
+    if (!this.up) return socket.destroy();
+    this.#sockets.add(socket);
+    socket.on('error', () => {}).on('close', () => this.#sockets.delete(socket));
+  }
+
+  cut() {
+    this.up = false;
+    for (const socket of this.#sockets) socket.destroy();
+  }
+
+  async send(response, body) {
+    for (let at = 0; at < body.length && !response.destroyed; at += PIECE) {
+      response.write(body.subarray(at, at + PIECE));
+      if (this.rate < Infinity) await new Promise((next) => setTimeout(next, (PIECE / this.rate) * 1000));
+    }
+    response.end();
+  }
+}
+
+/** A part of a sound, as the server would send it. */
+function cutOut({ headers, body }, [first, last]) {
+  const part = body.subarray(first, last + 1);
+  return { status: 206, headers: { ...headers, 'content-range': `bytes ${first}-${first + part.length - 1}/${body.length}` }, body: part };
+}
+
+/**
+ * Gives the switches with which Chrome gets the recitations from here. The server ends with the test. With a `line` everything
+ * goes over it. Where it breaks is never the same, so every sound is loaded as a whole, once for the test, and the parts are cut
+ * out here.
+ */
+export async function soundsFrom(folder, line) {
   const answers = new Map();
   const server = createServer(certificate(), async (request, response) => {
     const { range } = request.headers;
-    const id = `${request.url} ${range ?? ''}`;
-    if (!answers.has(id)) answers.set(id, answerTo(request.url, range, folder).finally(() => answers.delete(id)));
+    const id = `${request.url} ${line ? '' : (range ?? '')}`;
+    if (!answers.has(id)) answers.set(id, answerTo(request.url, line ? undefined : range, folder));
     try {
-      const { status, headers, body } = await answers.get(id);
+      let answer = await answers.get(id);
+      if (!line) answers.delete(id);
+      else if (line.longer) answer = { ...answer, body: Buffer.concat([answer.body, Buffer.alloc(1000)]) };
+      const places = line && range?.match(/\d+/g).map(Number);
+      if (places) line.asked.push([places[0], places[1] ?? answer.body.length - 1]);
+      const { status, headers, body } = places ? cutOut(answer, line.asked.at(-1)) : answer;
       response.writeHead(status, { ...headers, 'content-length': body.length });
-      response.end(request.method === 'HEAD' ? undefined : body);
+      if (line) await line.send(response, body);
+      else response.end(request.method === 'HEAD' ? undefined : body);
     } catch {
+      answers.delete(id);
       response.destroy();
     }
   });
+  if (line) server.on('secureConnection', (socket) => line.carry(socket)).on('tlsClientError', () => {});
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
   server.unref();
   return [`--host-resolver-rules=MAP ${HOST} 127.0.0.1:${server.address().port}`, '--ignore-certificate-errors'];

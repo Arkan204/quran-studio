@@ -88,7 +88,7 @@ try {
   check('a text that came while the site was being kept is there, too', (await page.$$eval('.list [data-ayah]', (all) => all.length)) === 3 && !(await page.$('[role=alert]')));
   await search('112');
   await page.keyboard.press('Enter');
-  await page.waitForSelector('[role=alert]', { timeout: 60_000 });
+  await page.waitForSelector('.note .busy', { timeout: 60_000 });
   const picture = () => page.$eval('.screen canvas', (canvas) => canvas.toDataURL()).catch(() => 'none');
   const empty = await picture();
   await search('93');
@@ -99,10 +99,11 @@ try {
   await page.keyboard.press('Enter');
   await settle(500);
   await page.click('.make');
-  await page.waitForSelector('[role=alert]', { timeout: 60_000 });
+  await page.waitForSelector('.work .waiting', { timeout: 60_000 });
   await shot('offline');
-  const told = await page.$eval('[role=alert]', (node) => node.textContent.trim());
-  check('a new recitation says that there is no internet', told.includes('ئینتەرنێت'), told);
+  const told = await page.$eval('.work .waiting', (node) => node.textContent.trim());
+  check('a new recitation says that it waits for the internet', told.includes('ئینتەرنێت'), told);
+  await press('پەشیمان بوومەوە');
 
   // The same video once more, but of a surah whose text is not on the device.
   await page.evaluate(async (name) => {
@@ -113,7 +114,8 @@ try {
     db.close();
   }, process.env.VITE_STORE ?? 'quran-studio');
   await press('ڤیدیۆکانی پێشوو');
-  await page.waitForSelector('.videos .problem', { timeout: 15_000 });
+  await page.waitForSelector('.videos .late', { timeout: 15_000 });
+  await page.waitForSelector('.videos article', { timeout: 2000 });
   await shot('offline-videos');
   const [videosThere, pictures] = await page.$$eval('.videos article', (all) => [all.length, all.filter((one) => one.querySelector('.thumb canvas')).length]);
   check('a text that is missing hides no other video', videosThere === 2 && pictures === 1, `${videosThere} videos, ${pictures} with a picture`);

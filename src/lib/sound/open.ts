@@ -3,7 +3,7 @@ import { inspect, repack, type Media } from './media.ts';
 import { playable, refuses } from './playable.ts';
 import { sliceFile } from './track.ts';
 
-/** Seconds. The longest surah of all reciters, a slow Al-Baqarah, lasts 4 hours and 22 minutes. */
+/** Seconds. Of all the recitations of our reciters only one lasts longer: a slow Al-Baqarah of 5 hours and 6 minutes. */
 export const LONGEST = 5 * 3600;
 
 /**

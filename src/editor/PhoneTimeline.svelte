@@ -20,7 +20,6 @@
   let canvas: HTMLCanvasElement;
   /** Where the app itself put the strip; anything else is the person's finger. */
   let put = 0;
-  let drags = 0;
   let holding = $state<'start' | 'end' | null>(null);
 
   const length = $derived(Math.max(0.1, studio.project.sound.length));
@@ -57,7 +56,7 @@
       studio.pause();
       holding = side;
       navigator.vibrate?.(8);
-      const group = `drag-phone-${++drags}`;
+      const group = studio.newDrag();
       const [from, begin] = [x, studio.clip[side]];
       drag(event, (next) => studio.edge(side, begin + (next.clientX - from) / scale, SNAP / scale, group), () => (holding = null));
     };
@@ -144,7 +143,7 @@
   .clip.fresh { animation: fresh 900ms ease-out; }
   .number { flex: none; font-size: 13px; font-weight: 700; color: #575243; }
   .quran { font-size: 19px; line-height: 1.7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .todo { position: absolute; top: 5px; left: 50%; width: 18px; height: 3px; margin-left: -9px; border-radius: 2px; background: #c97700; }
+  .todo { position: absolute; top: 5px; left: 50%; width: 18px; height: 3px; margin-left: -9px; border-radius: 2px; background: #9a5a00; }
   .grip { position: absolute; inset-block: -6px; width: 36px; margin-left: -18px; touch-action: pan-x; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   .grip.held::before { content: ''; position: absolute; inset-block: 3px; left: 12px; width: 12px; border-radius: 6px; background: var(--mark); }
   .text { position: absolute; inset-block: 0; border-radius: 6px; background: var(--meaning); color: #dce6e3; padding: 0 10px; display: flex; align-items: center; overflow: hidden; }

@@ -10,13 +10,21 @@ export type Outcome = 'done' | 'broken' | 'unable';
  * Decodes a sound in pieces of a fraction of a second, so hours of it never lie in memory. `unable` means that the
  * decoder is missing here: Safari has none before version 26, except for sound without compression.
  */
-export async function decode(sound: Blob, take: Take, onprogress: (done: number) => void): Promise<Outcome> {
+export function decode(sound: Blob, take: Take, onprogress: (done: number) => void): Promise<Outcome> {
+  return withTrack<Outcome>(sound, 'broken', async (track) => {
+    if (!(await track.canDecode())) return 'unable';
+    return (await run(track, take, onprogress)) ? 'done' : 'broken';
+  });
+}
+
+/** Whether `decode` has a decoder for this sound here. */
+export const canDecode = (sound: Blob): Promise<boolean> => withTrack(sound, false, (track) => track.canDecode());
+
+async function withTrack<T>(sound: Blob, none: T, use: (track: InputAudioTrack) => Promise<T>): Promise<T> {
   const input = new Input({ source: new BlobSource(sound), formats: FORMATS });
   try {
     const track = (await input.canRead()) ? await input.getPrimaryAudioTrack() : null;
-    if (!track) return 'broken';
-    if (!(await track.canDecode())) return 'unable';
-    return (await run(track, take, onprogress)) ? 'done' : 'broken';
+    return track ? await use(track) : none;
   } finally {
     input.dispose();
   }

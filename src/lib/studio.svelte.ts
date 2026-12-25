@@ -8,6 +8,7 @@ import { loadPrefs, savePrefs } from './prefs';
 import { styleOf } from './render/frame';
 import { isUsual } from './render/place';
 import { fadeOut } from './sound/fade';
+import { letGo } from './sound/net';
 import { quietest } from './sound/pauses';
 import { Player } from './sound/player';
 import { getBlob, getProject, putBlob, saveProject } from './store';
@@ -76,6 +77,8 @@ export class Studio {
   readonly cure = $derived.by(() => (this.rushed.has(this.clip) ? cureOf(this.clips, this.clip.id, this.text) : null));
   /** True when at least one of them can be read after it is joined with a neighbour. */
   readonly canCure = $derived.by(() => this.#cured !== this.clips);
+  /** Nobody could listen to the own sound of this video, so its times are guesses. */
+  readonly unheard = $derived.by(() => (this.#unheard?.key === this.project.sound.blob ? this.#unheard : null));
   readonly canUndo = $derived.by(() => this.#past.length > 0);
   readonly canRedo = $derived.by(() => this.#next.length > 0);
 
@@ -83,10 +86,12 @@ export class Studio {
   readonly #cured = $derived.by(() => cured(this.clips, this.text));
   /** The clip that `nextCheck` went to. Whoever says there that it is right wants to see the next one. */
   #asked = '';
+  #unheard = $state.raw<{ key: string; file: File; why: 'offline' | 'unable' } | null>(null);
   #past = $state.raw<Project[]>([]);
   #next = $state.raw<Project[]>([]);
   #group = '';
   #changed = 0;
+  #drags = 0;
   /** Whether the next video was going to have the names, before somebody switched them on in this one. */
   #names: boolean | undefined;
   #timer = 0;
@@ -114,11 +119,12 @@ export class Studio {
     this.#deaf = listen(project.id, (gone) => void this.#follow(gone));
   }
 
-  static async open(project: Project): Promise<Studio> {
-    const [surahs, text, sound] = await Promise.all([loadSurahs(), loadText(project.surah), getBlob(project.sound.blob)]);
+  /** `onwait` hears when there is no internet for a while and something is still missing. */
+  static async open(project: Project, onwait?: (waiting: boolean) => void): Promise<Studio> {
+    const [surahs, text, sound] = await Promise.all([loadSurahs(), loadText(project.surah, onwait), getBlob(project.sound.blob)]);
     const surah = surahs.find((s) => s.n === project.surah);
     if (!surah || !sound || project.clips.length === 0) throw new OpenError('The project or its sound is not complete.');
-    return new Studio(project, surah, text, sound, await peaksOf(project.sound.blob, sound, project.sound.length));
+    return new Studio(project, surah, text, sound, await peaksOf(project.sound.blob, sound, project.sound.length, { onwait }));
   }
 
   async close(): Promise<void> {
@@ -220,6 +226,11 @@ export class Studio {
   }
 
   // Changes
+
+  /** A group for one drag: all that it changes is one undo step. Counted here, because the parts of the screen come and go. */
+  newDrag(): string {
+    return `drag-${++this.#drags}`;
+  }
 
   /** Changes with the same group become one undo step while they follow each other; a drag has its own group. */
   change(patch: Partial<Project>, group = ''): void {
@@ -397,8 +408,11 @@ export class Studio {
     if (this.#asked === this.selected && this.clip.check.length === 0) this.nextCheck();
   }
 
-  /** Another reciter or the person's own file under the same clips. It goes on loading while the person works on something else. */
-  async changeVoice(voice: Reciter | File): Promise<void> {
+  /**
+   * Another reciter or the person's own file under the same clips. It goes on loading while the person works on something else.
+   * `again`: nobody could listen to this file before.
+   */
+  async changeVoice(voice: Reciter | File, again = false): Promise<void> {
     this.keepVoice();
     if (!(voice instanceof File) && voice.key === this.project.sound.reciter) return;
     const { signal } = this.#stop;
@@ -408,18 +422,21 @@ export class Studio {
     };
     report({ name: voice instanceof File ? 'own' : 'sound', done: 0 });
     try {
-      const { blob, length, peaks, timings, unsure } = await loadVoice({ surah, first, last, basmala: old[0]?.ayah === 0, voice }, report, signal);
+      const { blob, length, peaks, timings, unsure, deaf } = await loadVoice({ surah, first, last, basmala: old[0]?.ayah === 0, voice }, report, signal, null, again);
+      if (again && deaf) return this.keepVoice(); // the times may have been set by hand in the meantime
       const key = `sound-${crypto.randomUUID()}`;
       await putBlob(key, blob);
       await keepPeaks(key, peaks);
+      letGo();
       if (signal.aborted) return;
       this.coming = null;
+      this.#unheard = voice instanceof File && deaf ? { key, file: voice, why: deaf } : null;
       this.pause();
       this.change({ sound: soundOf(voice, length, key), timings, clips: doubt(retime(this.clips, this.text, timings, format, peaks), unsure) });
       this.#hear(blob, peaks);
     } catch (error) {
       if (signal.aborted) return;
-      this.coming = null;
+      this.keepVoice(); // one part has failed, and nobody needs what the others are still loading
       this.missed = error;
     }
   }

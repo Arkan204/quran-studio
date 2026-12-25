@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { SvelteMap } from 'svelte/reactivity';
   import { smallPicture } from '../lib/backdrop.svelte';
   import { loadText } from '../lib/data';
   import { messageOf } from '../lib/errors';
@@ -7,6 +8,7 @@
   import { namesOf } from '../lib/names';
   import { keptFiles } from '../lib/prefs';
   import { styleOf, textOf } from '../lib/render/frame';
+  import { together } from '../lib/sound/net';
   import { copyProject, deleteProject, listProjects } from '../lib/store';
   import { tell } from '../lib/tabs';
   import type { Project, Reciter, Surah, SurahText } from '../lib/types';
@@ -26,14 +28,19 @@
     onclose: () => void;
   }
 
+  /** Milliseconds that the list waits for its texts. Most of them are on the device, and without them it would have no pictures at first. */
+  const SOON = 400;
+
   let { surahs, reciters, shown, onopen, ondeleted, onclose }: Props = $props();
   const { t } = $derived(language);
   let projects = $state.raw<Project[] | null>(null);
-  let texts = $state.raw(new Map<number, SurahText>());
+  const texts = new SvelteMap<number, SurahText>();
   /** The own backgrounds, by the id of their video. */
   let pictures = $state.raw(new Map<string, ImageBitmap | null>());
   let leaving = $state('');
   let problem = $state('');
+  /** There is no internet for a while, and the text of a video is still missing. */
+  let waiting = $state(false);
   /** The video that was nearly deleted. Its button gets the focus back. */
   let stays = $state('');
 
@@ -45,16 +52,20 @@
   };
 
   async function load(): Promise<void> {
+    problem = '';
     try {
       const list = await listProjects();
-      const needed = [...new Set(list.map((project) => project.surah))];
-      // One text that is not here must not hide the videos of all the others.
-      const found = await Promise.allSettled(needed.map(loadText));
-      texts = new Map(found.flatMap((one) => (one.status === 'fulfilled' ? [[one.value.n, one.value] as const] : [])));
-      pictures = new Map(await Promise.all(list.map(async ({ id, back }) => [id, back && (await smallPicture(back))] as const)));
+      const next = together((now) => (waiting = now));
+      // One text that is not here must not hide the videos.
+      const coming = [...new Set(list.map(({ surah }) => surah))].map((surah) =>
+        loadText(surah, next()).then((text) => void texts.set(surah, text), (error: unknown) => void (problem = messageOf(error)))
+      );
+      const [small] = await Promise.all([
+        Promise.all(list.map(async ({ id, back }) => [id, back && (await smallPicture(back))] as const)),
+        Promise.race([Promise.all(coming), new Promise((done) => setTimeout(done, SOON))])
+      ]);
+      pictures = new Map(small);
       projects = list;
-      const missing = found.find((one) => one.status === 'rejected');
-      problem = missing ? messageOf(missing.reason) : '';
     } catch (error) {
       problem = messageOf(error);
       projects ??= [];
@@ -84,7 +95,7 @@
 
 <Dialog title={t.videos} width="860px" {onclose}>
   <div class="videos scroll">
-    {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+    {#if problem}<p class="problem" role="alert">{problem}</p>{:else if waiting}<p class="late" role="status"><span class="busy"></span>{t.waitingNet}</p>{/if}
     {#await forgets() then soon}{#if soon}<p class="forgets">{t.forgets}</p>{/if}{/await}
     {#if projects?.length === 0 && !problem}
       <p class="none"><b>{t.noVideos}</b>{t.noVideosHint}</p>
@@ -138,7 +149,8 @@
   .danger { background: #c8402a; border-color: #c8402a; color: #ffffff; font-weight: 700; }
   .none { grid-column: 1 / -1; align-self: center; text-align: center; color: var(--dim); }
   .none b { display: block; color: var(--ink); font-size: 16px; }
-  .problem, .forgets { grid-column: 1 / -1; }
+  .problem, .late, .forgets { grid-column: 1 / -1; }
+  .late { display: flex; align-items: center; gap: 8px; }
   .problem { color: var(--warn); }
   .forgets { font-size: 13px; color: var(--dim); }
   @media (hover: hover) { .open:hover b { text-decoration: underline; text-underline-offset: 5px; } }

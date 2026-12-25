@@ -1,5 +1,6 @@
 import * as ort from 'onnxruntime-web/wasm';
 import { BANDS, featuresOf } from './features.ts';
+import type { Ear } from './files.ts';
 import { toCosts } from './heard.ts';
 
 /**
@@ -13,12 +14,17 @@ export class Model {
     this.session = session;
   }
 
-  /** `runtime` is the address of the WebAssembly file that runs the network. */
-  static async open(weights: Uint8Array, runtime: string): Promise<Model> {
+  static async open({ weights, runtime }: Ear): Promise<Model> {
     // More threads need special headers of the web server.
     ort.env.wasm.numThreads = 1;
-    ort.env.wasm.wasmPaths = { wasm: runtime };
-    return new Model(await ort.InferenceSession.create(weights, { executionProviders: ['wasm'] }));
+    // From an address, and not as bytes, the browser compiles it while it reads. For that it has to know what it is.
+    const wasm = URL.createObjectURL(new Blob([runtime], { type: 'application/wasm' }));
+    ort.env.wasm.wasmPaths = { wasm };
+    try {
+      return new Model(await ort.InferenceSession.create(new Uint8Array(await weights.arrayBuffer()), { executionProviders: ['wasm'] }));
+    } finally {
+      URL.revokeObjectURL(wasm);
+    }
   }
 
   /** The costs of what is heard in a short piece of sound, see Heard. */

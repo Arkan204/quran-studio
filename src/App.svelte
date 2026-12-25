@@ -7,7 +7,9 @@
   import { loadVideoFonts } from './lib/render/fonts';
   import { loadSource } from './lib/source.svelte';
   import type { Before } from './lib/make';
+  import { keepSite } from './lib/offline';
   import { keptFiles } from './lib/prefs';
+  import { together } from './lib/sound/net';
   import { getProject, tidy } from './lib/store';
   import { OpenError, Studio } from './lib/studio.svelte';
   import { listen, whenAlone } from './lib/tabs';
@@ -23,6 +25,8 @@
   let before = $state.raw<Before | null>(null);
   let view = $state<'wait' | 'start' | 'editor'>('wait');
   let problem = $state('');
+  /** There is no internet for a while. */
+  let waiting = $state(false);
   /** The last changes could not be saved, and the person is about to leave them. */
   let unsaved = $state(false);
   let turn = 0;
@@ -93,10 +97,11 @@
     try {
       const project = await getProject(id);
       if (!project) throw new OpenError('There is no such project on this device.');
-      const opened = await Studio.open(project);
+      const opened = await Studio.open(project, (now) => (waiting = now));
       clearTimeout(late);
       if (mine !== turn) return void opened.close();
       await turnTo(() => ([studio, view] = [opened, 'editor']));
+      void keepSite();
     } catch (error) {
       clearTimeout(late);
       if (mine !== turn) return;
@@ -109,8 +114,9 @@
   async function begin(): Promise<void> {
     problem = '';
     void loadSource(); // here, so that "try again" after a bad start also asks for the name of the book again
+    const next = together((now) => (waiting = now));
     try {
-      [surahs, reciters] = await Promise.all([loadSurahs(), loadReciters(), loadVideoFonts()]);
+      [surahs, reciters] = await Promise.all([loadSurahs(next()), loadReciters(next()), loadVideoFonts(next())]);
       await route();
     } catch (error) {
       problem = messageOf(error);
@@ -137,7 +143,7 @@
   }
 </script>
 
-<svelte:window onhashchange={route} />
+<svelte:window onhashchange={route} ononline={() => problem && !surahs.length && begin()} />
 
 {#if view === 'editor' && studio}
   <Editor {studio} {reciters} onhome={() => (location.hash = '')} />
@@ -156,12 +162,18 @@
 {:else}
   <main class="wait">
     <h1>{t.app}</h1>
-    {#if problem}<p role="alert">{problem}</p><button class="button" onclick={begin}>{t.retry}</button>{/if}
+    {#if problem}
+      <p role="alert">{problem}</p>
+      <button class="button" onclick={begin}>{t.retry}</button>
+    {:else if waiting}
+      <p class="late" role="status"><span class="busy"></span>{t.waitingNet}</p>
+    {/if}
   </main>
 {/if}
 
 <style>
-  .wait { height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 14px; }
+  .wait { height: 100dvh; padding: 0 24px; display: grid; place-content: center; justify-items: center; gap: 14px; text-align: center; }
+  .late { display: flex; align-items: center; gap: 8px; color: var(--dim); }
   .wait h1 { font: 700 26px/1.3 var(--title); }
   .ask { padding: 16px 20px 20px; display: flex; flex-wrap: wrap; gap: 10px; }
   .ask p { width: 100%; margin-bottom: 6px; line-height: 1.6; }

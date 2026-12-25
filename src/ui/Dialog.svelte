@@ -37,8 +37,8 @@
   function closed(): void {
     // The browser also tells it when the window has already gone from the page.
     if (!box?.isConnected) return;
-    if (locked) box.showModal();
-    else onclose();
+    box.showModal(); // whoever opened it decides, and may want to ask something first
+    if (!locked) onclose();
   }
 </script>
 

@@ -3,6 +3,7 @@
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { check, finish, open, URL_ } from './chrome.mjs';
+import { waysOf } from './ways.mjs';
 
 let arrived = 0;
 const stranger = createServer((_, answer) => (arrived++, answer.end())).listen(0, '127.0.0.1');
@@ -12,6 +13,7 @@ const send = (url) => fetch(url, { mode: 'no-cors' }).then(() => 'sent', () => '
 
 const { browser, page } = await open();
 try {
+  await waysOf(page).keepAtOnce();
   // On a quick computer sw.js would be there before the first worker starts.
   await page.evaluateOnNewDocument(() => {
     const { register } = ServiceWorkerContainer.prototype;
@@ -30,6 +32,7 @@ try {
     const [worker] = page.workers();
     check(`${visit} visit: and its worker neither`, (await worker.evaluate(send, address)) === 'refused' && arrived === 0, `${arrived} arrived`);
     check(`${visit} visit: the worker started from ${start}`, worker.url().startsWith(start), worker.url());
+    await page.waitForFunction(() => window.registerNow); // as long as something else is loading, the site is not kept yet
     await page.evaluate(async () => {
       window.registerNow();
       if (!navigator.serviceWorker.controller) await new Promise((done) => (navigator.serviceWorker.oncontrollerchange = () => done()));

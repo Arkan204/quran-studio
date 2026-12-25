@@ -211,4 +211,6 @@ export interface ExportProgress {
   /** 0 to 1. */
   done: number;
   stage: 'sound' | 'picture' | 'finish';
+  /** There is no internet for a while, and a part of the program is still missing. */
+  waiting?: boolean;
 }

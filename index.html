@@ -12,8 +12,20 @@
     <link rel="manifest" href="./manifest.webmanifest" />
   </head>
   <body>
-    <div id="app"></div>
-    <noscript>بۆ دروستکردنی ڤیدیۆ پێویستە JavaScript کراوە بێت.</noscript>
+    <!-- Only as long as the program has not come. The advice shows itself after some seconds, see src/app.css. -->
+    <div id="app">
+      <div class="coming">
+        <p>ستۆدیۆی قورئان</p>
+        <noscript>
+          <p>ئەم ستۆدیۆیە بە JavaScript ئیش دەکات. لە ڕێکخستنەکانی براوسەرەکەتدا بیکەرەوە.</p>
+          <p lang="en" dir="ltr">The studio runs on JavaScript. Switch it on in the settings of your browser.</p>
+        </noscript>
+        <div>
+          <p>ئەگەر ستۆدیۆکە دەرنەکەوت، ئینتەرنێتەکەت تاقی بکەرەوە و پەڕەکە نوێ بکەرەوە. iPhone پێویستی بە iOS 16.4 یان نوێترە.</p>
+          <p lang="en" dir="ltr">If nothing appears, check your internet and reload the page. An iPhone needs iOS 16.4 or newer.</p>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

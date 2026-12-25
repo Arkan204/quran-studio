@@ -11,10 +11,13 @@ process.env.TMPDIR ??= '/var/tmp';
 export const URL_ = process.env.STUDIO_URL ?? 'http://127.0.0.1:5188/';
 export const SHOTS = fileURLToPath(new URL('../../.shots/', import.meta.url));
 
-/** One real Chrome with sound switched off, and a page that reports every error it meets. Scrollbars are hidden unless asked for. */
-export async function open({ width = 1440, height = 900, phone = false, ratio = phone ? 2 : 1, scrollbars = false } = {}) {
+/**
+ * One real Chrome with sound switched off, and a page that reports every error it meets. Scrollbars are hidden unless asked for.
+ * The recitations can come over a `line` of their own, see sounds.mjs.
+ */
+export async function open({ width = 1440, height = 900, phone = false, ratio = phone ? 2 : 1, scrollbars = false, line } = {}) {
   await mkdir(SHOTS, { recursive: true });
-  const kept = process.env.SOUNDS ? await soundsFrom(process.env.SOUNDS) : [];
+  const kept = process.env.SOUNDS || line ? await soundsFrom(process.env.SOUNDS, line) : [];
   const browser = await puppeteer.launch({
     executablePath: process.env.CHROME ?? '/usr/bin/google-chrome',
     ignoreDefaultArgs: scrollbars ? ['--hide-scrollbars'] : [],

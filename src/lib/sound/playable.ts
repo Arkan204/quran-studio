@@ -1,4 +1,4 @@
-import { SoundError } from './error.ts';
+import { arrived, SoundError } from './error.ts';
 import { varies, type Slice } from './track.ts';
 
 /** Milliseconds after which a player that says nothing is not waited for. */
@@ -11,7 +11,7 @@ const SILENT = 5000;
 export async function playable(slice: Slice, signal?: AbortSignal): Promise<Blob> {
   if (slice.frames.breaks.length) throw new SoundError('broken', 'the sample rate changes');
   if (!varies(slice)) return slice.blob;
-  const { repack } = await import('./media.ts'); // brings the large MP4 library with it
+  const { repack } = await arrived(import('./media.ts'), 'media.ts'); // brings the large MP4 library with it
   const packed = await repack(slice.blob, signal);
   return (await refuses(packed)) ? slice.blob : packed;
 }

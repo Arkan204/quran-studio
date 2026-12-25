@@ -1,5 +1,6 @@
 import { cpSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join, parse } from 'node:path';
+import { crc32, deflateRawSync } from 'node:zlib';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { loadEnv, type Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
@@ -75,12 +76,72 @@ const ownTexts = (folder: string): Plugin => ({
   }
 });
 
-/** Tells public/sw.js what to keep for days without internet. What listens to own sounds is 34 MB: kept once it was used. */
+/** A zip with one file in it, and the place where that file begins, packed with "deflate". */
+export function zipOf(name: string, file: Buffer): { zip: Buffer; start: number; size: number } {
+  const packed = deflateRawSync(file, { level: 9 });
+  const title = Buffer.from(name);
+  const facts = Buffer.alloc(26); // stands in front of the file and in the list at the end
+  facts.writeUInt16LE(20, 0); // the version of zip that can open it
+  facts.writeUInt16LE(8, 4); // deflate
+  facts.writeUInt16LE(0x21, 8); // always the first day of 1980, or every build would have another zip
+  facts.writeUInt32LE(crc32(file), 10);
+  facts.writeUInt32LE(packed.length, 14);
+  facts.writeUInt32LE(file.length, 18);
+  facts.writeUInt16LE(title.length, 22);
+  const head = Buffer.concat([Buffer.from('PK\x03\x04'), facts, title]);
+  const list = Buffer.concat([Buffer.from('PK\x01\x02\x14\0'), facts, Buffer.alloc(14), title]);
+  const end = Buffer.alloc(22);
+  end.write('PK\x05\x06');
+  end.writeUInt16LE(1, 8);
+  end.writeUInt16LE(1, 10);
+  end.writeUInt32LE(list.length, 12);
+  end.writeUInt32LE(head.length + packed.length, 16);
+  return { zip: Buffer.concat([head, packed, list, end]), start: head.length, size: packed.length };
+}
+
+/**
+ * For `import file from './large.onnx?packed'`. Many servers pack such a file on the way, and the browser cannot use a part of what
+ * they send then, so a line that breaks would lose everything. A zip they leave as it is. See src/lib/ear/files.ts.
+ */
+const packed = (build: boolean): Plugin => ({
+  name: 'packed',
+  enforce: 'pre',
+  async resolveId(source, importer) {
+    const [path, query] = source.split('?');
+    if (query !== 'packed') return;
+    const found = await this.resolve(path!, importer, { skipSelf: true });
+    return found && `${found.id}?packed`;
+  },
+  load(id) {
+    const [path, query] = id.split('?');
+    if (query !== 'packed') return;
+    const file = readFileSync(path!);
+    const full = file.length;
+    if (!build) return `import url from ${JSON.stringify(`${path}?url`)}; export default { url, start: 0, size: ${full}, full: ${full} };`;
+    const { zip, start, size } = zipOf(basename(path!), file);
+    const asset = this.emitFile({ type: 'asset', name: `${parse(path!).name}.zip`, source: zip });
+    return `export default { url: import.meta.ROLLUP_FILE_URL_${asset}, start: ${start}, size: ${size}, full: ${full} };`;
+  }
+});
+
+/** The program that listens has its largest file beside it as well. The studio takes that one out of a zip, so nobody should get it twice. */
+const once: Plugin = {
+  name: 'once',
+  enforce: 'pre',
+  transform(code, id) {
+    if (!id.includes('/onnxruntime-web/')) return;
+    const left = code.replaceAll(/(?<=new URL\()(?="ort-[\w-]+\.wasm",)/g, '/* @vite-ignore */ ');
+    if (left === code) this.error('onnxruntime-web names its .wasm file in another way now, and the site would have it twice');
+    return left;
+  }
+};
+
+/** Tells public/sw.js what to keep for days without internet. What listens to own sounds is 19 MB: kept once it was used. */
 const offline: Plugin = {
   name: 'offline',
   apply: 'build',
   writeBundle({ dir }) {
-    const program = readdirSync(`${dir}/assets`).filter((name) => !/\.onnx$|^ort-/.test(name));
+    const program = readdirSync(`${dir}/assets`).filter((name) => !name.endsWith('.zip'));
     writeFileSync(`${dir}/offline.json`, JSON.stringify(['./', 'icon.svg', 'manifest.webmanifest', 'licences.txt', ...program.map((name) => `assets/${name}`)]));
   }
 };
@@ -127,13 +188,13 @@ const licences = (ownMeaning: boolean): Plugin => ({
   }
 });
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, command }) => {
   const { TEXTS, SITE } = loadEnv(mode, import.meta.dirname, ['TEXTS', 'SITE']);
   return {
     base: './', // works in any folder of any web server
-    plugins: [svelte(), policy, ...(SITE ? [card(SITE)] : []), ...(TEXTS ? [ownTexts(TEXTS)] : []), offline, licences(Boolean(TEXTS))],
+    plugins: [svelte(), packed(command === 'build'), policy, ...(SITE ? [card(SITE)] : []), ...(TEXTS ? [ownTexts(TEXTS)] : []), offline, licences(Boolean(TEXTS))],
     define: { __VERSION__: JSON.stringify(Date.now().toString(36)) }, // the offline worker drops the files of older versions
-    worker: { format: 'es' },
+    worker: { format: 'es', plugins: () => [once] },
     optimizeDeps: { include: ['mediabunny', '@mediabunny/aac-encoder', 'onnxruntime-web/wasm'] }, // found before the page asks for them
     build: { target: ['chrome107', 'edge107', 'safari16.4', 'firefox130'], assetsInlineLimit: 0, modulePreload: { polyfill: false } },
     server: { port: 5188, strictPort: true },

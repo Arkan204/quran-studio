@@ -4,6 +4,7 @@
   import type { Studio } from '../lib/studio.svelte';
   import type { Reciter } from '../lib/types';
   import { language } from '../lib/words.svelte';
+  import { stayAwake } from '../ui/awake';
   import { closesWith } from '../ui/closing';
   import Icon from '../ui/Icon.svelte';
   import { rangeOf, voiceOf } from '../ui/label';
@@ -38,6 +39,8 @@
   $effect(() => backdrop.follow(studio.time, studio.playing, studio.rate));
   $effect(() => () => backdrop.clear());
   $effect(() => (placing.open ? closesWith(() => (placing.open = false)) : undefined));
+  const loading = $derived(studio.coming !== null);
+  $effect(() => (loading ? stayAwake() : undefined));
 
   function ask(next: typeof dialog): void {
     studio.pause();

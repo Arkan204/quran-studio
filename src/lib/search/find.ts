@@ -206,7 +206,7 @@ function linesOf(lines: string[]): Lines {
 /** The verses and their short meaning come in one file. */
 export const loadIndex = keep(async (folder: string): Promise<Index> => {
   const file = 'search/index.json';
-  const [surahs, loaded] = await Promise.all([fetchJson<Surah[]>('surahs.json', folder), fetchJson<{ arabic: string[]; kurdish: string[] }>(file, folder)]);
+  const [surahs, loaded] = await Promise.all([fetchJson<Surah[]>('surahs.json', { folder }), fetchJson<{ arabic: string[]; kurdish: string[] }>(file, { folder })]);
   const verses: Index['verses'] = [];
   const letters: string[] = [];
   const meanings: string[] = [];

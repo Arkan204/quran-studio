@@ -22,9 +22,10 @@ const noNetwork: Answer = () => {
 function serve(first: Record<string, Answer[]> = {}): string[] {
   const asked: string[] = [];
   vi.stubGlobal('document', { baseURI: `${SITE}index.html#video` });
-  vi.stubGlobal('fetch', async (url: URL) => {
-    asked.push(url.href);
-    const path = url.href.replace(`${SITE}data/`, '');
+  vi.stubGlobal('navigator', { onLine: false }); // then one try is all, and every answer below belongs to one load
+  vi.stubGlobal('fetch', async (url: string) => {
+    asked.push(url);
+    const path = url.replace(`${SITE}data/`, '');
     const own = first[path]?.shift();
     return own ? own() : new Response(file(path));
   });
@@ -151,6 +152,19 @@ describe('loading', () => {
     const { loadText } = await open();
     for (const [, code] of problems) expect(await codeOf(loadText(112))).toBe(code);
     expect((await loadText(112)).verses).toHaveLength(4);
+  });
+
+  it('waits for the line, and tells it to everybody who waits for the same text', async () => {
+    const asked = serve({ 'text/112.json': [noNetwork] });
+    const { loadText } = await open();
+    const said: Record<string, boolean[]> = { first: [], early: [], late: [] };
+    const hear = (name: string) => (waiting: boolean) => said[name]!.push(waiting);
+    const texts = [loadText(112, hear('first')), loadText(112, hear('early')), loadText(112)];
+    await vi.waitUntil(() => said['first']!.length > 0);
+    texts.push(loadText(112, hear('late')));
+    expect(new Set(await Promise.all(texts)).size).toBe(1);
+    expect(said).toEqual({ first: [true, false], early: [true, false], late: [true, false] });
+    expect(asked.filter((url) => url.endsWith('text/112.json'))).toHaveLength(2);
   });
 
   it('tries the list of surahs again as well', async () => {

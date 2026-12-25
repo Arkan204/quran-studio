@@ -29,7 +29,10 @@ export const rangeOf = ({ first, last }: Pick<Project, 'first' | 'last'>): strin
   first === last ? language.num(first) : `${language.num(first)} ${language.t.to} ${language.num(last)}`;
 
 /** What the person is waiting for. */
-export const stepOf = ({ name }: Step): string => ({ sound: language.t.loadingSound, own: language.t.hearingOwn, times: language.t.readingSound })[name];
+export function stepOf({ name, waiting }: Step): string {
+  const { t } = language;
+  return waiting ? t.waitingNet : { sound: t.loadingSound, ear: t.loadingEar, own: t.hearingOwn, times: t.readingSound }[name];
+}
 
 /** The reciter in the language of the screen, or the name of the person's own file. */
 export function voiceOf({ sound }: Pick<Project, 'sound'>, reciters: Reciter[]): string {

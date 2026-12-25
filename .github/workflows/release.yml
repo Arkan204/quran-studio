@@ -31,8 +31,10 @@ jobs:
           version=$(node -p 'require("./package.json").version')
           test "v$version" = "$TAG" || { echo "::error::The tag is $TAG, but package.json says $version."; exit 1; }
           # The last step puts every point on one line, because GitHub shows each line break of a release.
-          awk -v head="## ${TAG#v} " 'index($0, head) == 1 {on = 1; next} /^## / {on = 0} on' CHANGELOG.md | sed -z 's/\n  \([^ -]\)/ \1/g' > notes.md
-          test -s notes.md || { echo "::error::CHANGELOG.md has no part that begins with \"## ${TAG#v} \"."; exit 1; }
+          awk -v head="## ${TAG#v} " 'index($0, head) == 1 {on = 1; next} /^## / {on = 0} on' CHANGELOG.md | sed -z 's/\n  \([^ -]\)/ \1/g' > part.md
+          test -s part.md || { echo "::error::CHANGELOG.md has no part that begins with \"## ${TAG#v} \"."; exit 1; }
+          # Whoever looks for something to install comes here first.
+          { echo 'There is nothing to install: open https://arkan204.github.io/quran-studio/. The ZIP file is for a web server of your own.'; cat part.md; } > notes.md
           mv dist quran-studio
           zip -qr "quran-studio-${TAG#v}.zip" quran-studio
           commit=$(grep -oE '[0-9a-f]{40}' licences/site.txt)

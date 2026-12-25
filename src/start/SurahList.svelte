@@ -125,7 +125,9 @@
         {#if !hit.at}<span class="meaning">{hit.tafsir}</span>{/if}
       </button>
     {/each}
-  {:else if found.length === 0 && answer.to === wanted}
+  {:else if wanted.length > 1 && answer.to !== wanted}
+    <p class="none searching" role="status"><span class="busy"></span><span class="sr">{t.searching}</span></p>
+  {:else if found.length === 0}
     <p class="none">{t.nothing}</p>
   {/if}
 </div>
@@ -150,6 +152,7 @@
   .meaning { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; line-clamp: 2; -webkit-line-clamp: 2; font-size: 13px; color: var(--dim); }
   mark { background: none; color: #ff8a6b; }
   .none { padding: 18px 10px; color: var(--dim); }
+  .searching { display: grid; justify-items: center; animation: appear 0s 400ms both; }
   @media (hover: hover) { .row:not(.on):hover, .hit:hover, .clear:hover { background: var(--hover); } }
   @media (pointer: coarse) { .row { height: 46px; } .clear { width: 40px; height: 40px; margin-inline-end: -12px; } }
 </style>

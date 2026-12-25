@@ -1,6 +1,6 @@
 import type { Peaks, Timing } from '../types.ts';
 import { SoundError } from './error.ts';
-import { loadJson } from './net.ts';
+import { loadJson, type Waiting } from './net.ts';
 import { quietest } from './pauses.ts';
 
 /**
@@ -18,17 +18,13 @@ interface Surah {
   runs: Run[];
 }
 
-const loaded = new Map<string, Promise<Record<string, Surah>>>();
+const loaded = new Map<string, Record<string, Surah>>();
 
 /** When a reciter says the words of a surah, in seconds from the start of the file. */
-export async function loadTimes(key: string, surah: number): Promise<{ size: number; mixed: boolean; timings: Timing[] }> {
-  let file = loaded.get(key);
-  if (!file) {
-    file = loadJson(new URL(`data/times/${key}.json`, document.baseURI).href) as Promise<Record<string, Surah>>;
-    loaded.set(key, file);
-    file.catch(() => loaded.delete(key));
-  }
-  const entry = (await file)[surah];
+export async function loadTimes(key: string, surah: number, waiting: Waiting = {}): Promise<{ size: number; mixed: boolean; timings: Timing[] }> {
+  const file = loaded.get(key) ?? ((await loadJson(new URL(`data/times/${key}.json`, document.baseURI).href, waiting)) as Record<string, Surah>);
+  loaded.set(key, file);
+  const entry = file[surah];
   if (!entry) throw new SoundError('missing', `${key}, surah ${surah}`);
   return { size: entry.size, mixed: entry.mixed === true, timings: timingsOf(entry.runs) };
 }

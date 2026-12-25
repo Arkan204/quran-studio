@@ -1,6 +1,6 @@
 import { SoundError } from './error.ts';
 import { byteOf, frameAt, frameNear, frameOf, isNote, lengthOf, readMp3, ROUNDING, tagSize, timeOf, type Mp3 } from './mp3.ts';
-import { download } from './net.ts';
+import { download, type Waiting, type Wishes } from './net.ts';
 
 /** Bytes that hold the tags and the first frames of nearly every file. */
 const HEAD = 16 * 1024;
@@ -42,12 +42,18 @@ export interface Frames {
 }
 
 /** Reads the start of the file: enough to know which byte belongs to which second. */
-export async function openTrack(url: string, signal?: AbortSignal): Promise<Track> {
-  const head = await download(url, { to: HEAD }, signal);
+export async function openTrack(url: string, waiting: Waiting & Pick<Wishes, 'fresh'> = {}): Promise<Track> {
+  const head = await download(url, { to: HEAD }, waiting);
   const { size } = head;
-  const whole = head.blob.size > HEAD ? head.blob : null;
-  const read = async (from: number, to: number): Promise<Blob> =>
-    whole?.slice(from, to) ?? (to <= HEAD ? head.blob.slice(from, to) : (await download(url, { from, to }, signal)).blob);
+  let whole = head.blob.size > HEAD ? head.blob : null;
+  const read = async (from: number, to: number): Promise<Blob> => {
+    if (!whole && to > HEAD) {
+      const more = await download(url, { from, to }, { ...waiting, size });
+      if (more.from === from) return more.blob;
+      whole = more.blob;
+    }
+    return (whole ?? head.blob).slice(from, to);
+  };
   const mp3 = await readStart(read, size);
   if (!mp3) throw new SoundError('broken', url);
   return { url, mp3, size, length: lengthOf(mp3), whole };
@@ -75,10 +81,11 @@ async function readStart(read: (from: number, to: number) => Promise<Blob>, size
  * Loads the frames from second `from` to second `to`, and at most two more at each end. With a changing bit rate nobody
  * knows where a second starts, so then the whole file is loaded and cut.
  */
-export async function loadSlice(track: Track, from: number, to: number, signal: AbortSignal | undefined, onprogress: (done: number) => void): Promise<Slice> {
-  const part = await loadPart(track, from, to, signal, onprogress);
+export async function loadSlice(track: Track, from: number, to: number, waiting: Waiting, onprogress: (done: number) => void): Promise<Slice> {
+  const part = await loadPart(track, from, to, waiting, onprogress);
   if (part) return part;
-  const blob = track.whole ?? (await download(track.url, {}, signal, (count) => onprogress(count / (track.size || Infinity)))).blob;
+  const onbytes = (count: number): void => onprogress(count / (track.size || Infinity));
+  const blob = track.whole ?? (await download(track.url, {}, { ...waiting, onbytes, size: track.size })).blob;
   const frames = await findFrames(blob, track.mp3.start);
   if (!frames.places.length) throw new SoundError('broken', track.url);
   return cutSlice(sliceOf(track.mp3, blob, 0, frames), from, to);
@@ -113,14 +120,15 @@ export function varies({ frames: { sizes } }: Slice): boolean {
 }
 
 /** Null when the bit rate is not constant after all, also in front of the part, or when the server does not send parts. */
-async function loadPart(track: Track, from: number, to: number, signal: AbortSignal | undefined, onprogress: (done: number) => void): Promise<Slice | null> {
+async function loadPart(track: Track, from: number, to: number, waiting: Waiting, onprogress: (done: number) => void): Promise<Slice | null> {
   const { mp3, size } = track;
   if (!mp3.constant || !size || track.whole) return null;
   const first = Math.max(0, frameOf(mp3, from) - 1);
   const last = Math.min(mp3.frames, frameOf(mp3, to) + 2);
   const range = { from: Math.max(mp3.start, byteOf(mp3, first) - ROUNDING), to: Math.min(size, byteOf(mp3, last) + ROUNDING) };
   if (range.from >= range.to) return null;
-  const loaded = await download(track.url, range, signal, (count) => onprogress(count / (range.to - range.from)));
+  const onbytes = (count: number): void => onprogress(count / (range.to - range.from));
+  const loaded = await download(track.url, range, { ...waiting, onbytes, size });
   if (loaded.from !== range.from) {
     track.whole = loaded.blob;
     return null;

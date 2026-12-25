@@ -40,7 +40,8 @@ recitations come from outside: your browser loads them from MP3Quran.net.
 - **The surah and the reciter at the top,** in small letters. One switch takes them away.
 - **MP4 up to 4K, up to 60 pictures a second,** written by your browser. On a normal laptop a Full HD video is finished several
   times faster than it plays. A picture of the first verse, for the cover, comes with it.
-- **Works without internet** once you have opened it, with the recitations that you have already used.
+- **Works with weak internet, and without any.** When the line breaks, the studio waits for it and goes on where it stopped. After
+  your first video it also opens without internet, with the recitations that you have already used.
 - **In Kurdish and in English.** The screens also fit a phone, but nobody has tried the studio on a real phone yet.
 
 ![Choosing a surah and a reciter, making the video, playing it, choosing another look and moving the texts](docs/images/demo.webp)
@@ -89,7 +90,7 @@ makes the finished site in `dist/`. Copy that folder to any web server, into any
 there. Every [release](https://github.com/Arkan204/quran-studio/releases) has the same folder as a ZIP file.
 
 To look at it on your own computer first, run `npm run preview` and open <http://127.0.0.1:5189>. A double click on `index.html`
-only shows an empty page: the files need a web server.
+does not open the studio, whatever the page then says about your internet: the files need a web server.
 
 Three things to know:
 

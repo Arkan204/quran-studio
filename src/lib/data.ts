@@ -1,3 +1,5 @@
+import { SoundError } from './sound/error';
+import { loadJson, type Waiting } from './sound/net';
 import type { Reciter, Surah, SurahText } from './types';
 
 /**
@@ -16,17 +18,29 @@ export class TextError extends Error {
   }
 }
 
-/** Loads once and keeps the result. A failed load is forgotten, so that the next call tries again. */
-export function keep<K, T>(load: (key: K) => Promise<T>): (key: K) => Promise<T> {
-  const kept = new Map<K, Promise<T>>();
-  return (key) => {
-    let result = kept.get(key);
-    if (!result) {
-      result = load(key);
-      kept.set(key, result);
-      result.catch(() => kept.delete(key));
+type Onwait = Waiting['onwait'];
+
+/**
+ * Loads once and keeps the result. A failed load is forgotten, so that the next call tries again. Everybody who waits for the same
+ * thing hears when there is no internet for a while. Whether it is waited for at all is up to the first one, see Wishes.onwait.
+ */
+export function keep<K, T>(load: (key: K, onwait: Onwait) => Promise<T>): (key: K, onwait?: Onwait) => Promise<T> {
+  const kept = new Map<K, { result: Promise<T>; hear: (onwait: Onwait) => void }>();
+  return (key, onwait) => {
+    let one = kept.get(key);
+    if (!one) {
+      const all = new Set<Onwait>();
+      let quiet = false;
+      const result = load(key, onwait && ((now) => all.forEach((tell) => tell?.((quiet = now)))));
+      const hear = (tell: Onwait): void => {
+        all.add(tell);
+        if (quiet) tell?.(true);
+      };
+      kept.set(key, (one = { result, hear }));
+      result.catch(() => kept.delete(key)).finally(() => all.clear());
     }
-    return result;
+    one.hear(onwait);
+    return one.result;
   };
 }
 
@@ -34,30 +48,25 @@ export function keep<K, T>(load: (key: K) => Promise<T>): (key: K) => Promise<T>
 export const textFolder = (): string => new URL('data/', document.baseURI).href;
 
 /** `folder` is only needed in a worker, which does not know where the page is. */
-export async function fetchJson<T>(file: string, folder = textFolder()): Promise<T> {
-  let response: Response;
+export async function fetchJson<T>(file: string, { folder = textFolder(), ...waiting }: Waiting & { folder?: string } = {}): Promise<T> {
   try {
-    response = await fetch(new URL(file, folder));
+    return (await loadJson(new URL(file, folder).href, waiting)) as T;
   } catch (cause) {
-    throw new TextError('offline', file, { cause });
-  }
-  if (!response.ok) throw new TextError(response.status === 404 ? 'missing' : 'offline', file);
-  try {
-    return await response.json();
-  } catch (cause) {
-    throw new TextError(cause instanceof SyntaxError ? 'broken' : 'offline', file, { cause });
+    if (cause instanceof SoundError && cause.code === 'cancelled') throw cause;
+    const code = cause instanceof SyntaxError ? 'broken' : cause instanceof SoundError && cause.code === 'missing' ? 'missing' : 'offline';
+    throw new TextError(code, file, { cause });
   }
 }
 
-const surahList = keep((file: string) => fetchJson<Surah[]>(file));
-const reciterList = keep((file: string) => fetchJson<Reciter[]>(file));
+const surahList = keep((file: string, onwait) => fetchJson<Surah[]>(file, { onwait }));
+const reciterList = keep((file: string, onwait) => fetchJson<Reciter[]>(file, { onwait }));
 
-export const loadSurahs = (): Promise<Surah[]> => surahList('surahs.json');
-export const loadReciters = (): Promise<Reciter[]> => reciterList('reciters.json');
+export const loadSurahs = (onwait?: Onwait): Promise<Surah[]> => surahList('surahs.json', onwait);
+export const loadReciters = (onwait?: Onwait): Promise<Reciter[]> => reciterList('reciters.json', onwait);
 
-const texts = keep(async (n: number): Promise<SurahText> => {
+const texts = keep(async (n: number, onwait): Promise<SurahText> => {
   const file = `text/${n}.json`;
-  const [surahs, text] = await Promise.all([loadSurahs(), fetchJson<SurahText>(file)]);
+  const [surahs, text] = await Promise.all([loadSurahs(), fetchJson<SurahText>(file, { onwait })]);
   const surah = surahs[n - 1];
   const complete = surah && text.n === n && [text.verses, text.tafsir].every((list) => list?.length === surah.ayahs);
   if (!complete) throw new TextError('broken', file);
@@ -67,8 +76,8 @@ const texts = keep(async (n: number): Promise<SurahText> => {
 });
 
 /** The verses and their meaning. Throws a TextError when the Arabic text is not the approved one. */
-export function loadText(surah: number): Promise<SurahText> {
-  return texts(surah);
+export function loadText(surah: number, onwait?: Onwait): Promise<SurahText> {
+  return texts(surah, onwait);
 }
 
 /** `arabic`: the words of a verse joined by one space, the verses by one line break, see docs/data.md. */

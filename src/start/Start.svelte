@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
+  import { SvelteSet } from 'svelte/reactivity';
   import { Backdrop } from '../lib/backdrop.svelte';
   import { loadText } from '../lib/data';
   import { insideApp } from '../lib/device';
@@ -13,9 +14,12 @@
   import type { Own } from '../lib/own';
   import { loadPrefs, savePrefs } from '../lib/prefs';
   import { styleOf, textOf } from '../lib/render/frame';
+  import { getReady } from '../lib/sound/listen';
+  import { together } from '../lib/sound/net';
   import { recites } from '../lib/sound/recite';
   import type { Peaks, Project, Reciter, Surah, SurahText } from '../lib/types';
   import { language } from '../lib/words.svelte';
+  import { stayAwake } from '../ui/awake';
   import Dialog from '../ui/Dialog.svelte';
   import Frame from '../ui/Frame.svelte';
   import Icon from '../ui/Icon.svelte';
@@ -67,6 +71,10 @@
   let step = $state.raw<Step | null>(null);
   let making = false;
   let problem = $state('');
+  /** Why the text of the surah is not here. */
+  let lost = $state('');
+  /** Surahs whose text is on its way while there is no internet for a while. */
+  const late = new SvelteSet<number>();
   let sheet = $state<'surah' | 'verses' | 'voice' | 'videos' | null>(null);
   let stop = new AbortController();
   /** False in a browser that cannot make a video of any size. */
@@ -80,6 +88,8 @@
   const ownName = $derived(file?.name.replace(/\.\w+$/, '') ?? '');
 
   const lacking = $derived(!file && !recites(reciter, number));
+  const quiet = $derived(late.has(number) && text?.n !== number);
+  const trouble = $derived(problem || lost);
   /** The verses in the person's own sound, when other ones are chosen. */
   const better = $derived.by(() => {
     const passage = own?.passage;
@@ -91,7 +101,8 @@
     if (lacking) return t.errMissing;
     if (!able) return t.errNoExport;
     if (!own) return !file && reciter.poor ? t.lowSound : '';
-    const { passage } = own;
+    const { passage, deaf } = own;
+    if (deaf) return deaf === 'offline' ? t.ownOffline : t.ownDeaf;
     return passage ? t.ownFound(language.join(t.surahOf(language.name(surahAt(passage.surah))), versesOf(passage))) : t.ownUnknown;
   });
 
@@ -100,7 +111,7 @@
 
   /** The first screen of the video as it will really be, split and sized by the same code. */
   const preview = $derived.by(() => {
-    if (!text) return null;
+    if (text?.n !== number) return null; // never a verse of the surah before under the name of this one
     const words = withOpening ? opening : text.verses[first - 1]?.words;
     if (!words?.length) return null;
     const timing = { ayah: withOpening ? 0 : first, start: 0, end: words.length, words: words.map((_, k) => k), from: 0 };
@@ -118,17 +129,19 @@
   $effect(() => {
     void connections;
     const wanted = number;
-    Promise.all([loadText(wanted), loadText(1)]).then(
+    const next = together((waiting) => (waiting ? late.add(wanted) : late.delete(wanted)));
+    Promise.all([loadText(wanted, next()), loadText(1, next())]).then(
       ([loaded, fatiha]) => {
+        getReady();
         if (wanted !== number) return;
         text = loaded;
         opening = fatiha.verses[0]?.words ?? [];
-        problem = '';
+        lost = '';
       },
       (error: unknown) => {
         if (wanted !== number) return;
         text = null; // or the picture would go on showing a verse of the surah before
-        problem = messageOf(error);
+        lost = messageOf(error);
       }
     );
   });
@@ -138,6 +151,10 @@
     void [number, first, last, withOpening, reciter, file];
     return () => making && stop.abort();
   });
+
+  // Over a weak line a long recitation takes minutes.
+  const working = $derived(step !== null);
+  $effect(() => (working ? stayAwake() : undefined));
 
   canExport().then(({ ok }) => (able = ok), () => (able = false));
   void backdrop.show(look.back);
@@ -162,14 +179,14 @@
     [reciter, file, own, problem] = [next, null, null, ''];
   }
 
-  /** Listens to the person's own sound and chooses the verses that are recited in it. */
-  function pickFile(next: File): Promise<void> {
+  /** Listens to the person's own sound and chooses the verses that are recited in it. `again`: what listens did not arrive before. */
+  function pickFile(next: File, again = false): Promise<void> {
     return work('own', async (signal, onstep) => {
       [file, own] = [next, null];
       const chosen = [number, first, last].join();
       try {
         const { openOwn } = await listening();
-        own = await openOwn(next, signal, (done) => onstep({ name: 'own', done }));
+        own = await openOwn(next, signal, onstep, again);
       } catch (error) {
         if (file === next) file = null;
         throw error;
@@ -197,6 +214,7 @@
       });
     } catch (error) {
       if (!signal.aborted) problem = messageOf(error);
+      mine.abort(); // one part has failed, and nobody needs what the others are still loading
     } finally {
       if (stop === mine) step = null;
     }
@@ -212,7 +230,7 @@
   }
 
   function typeRange(side: 'first' | 'last', { currentTarget: box }: Box): void {
-    const digits = box.value.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/\D/g, '');
+    const digits = box.value.replace(/[٠-٩۰-۹]/g, (d) => String(d.charCodeAt(0) & 15)).replace(/\D/g, '');
     if (digits) setRange(side, Number(digits));
     box.value = language.num(side === 'first' ? first : last);
   }
@@ -283,19 +301,21 @@
 {/snippet}
 
 {#snippet action()}
-  {#if problem}<p class="problem" role="alert"><Icon name="warning" size={17} />{problem}</p>{/if}
+  {#if trouble}<p class="problem" role="alert"><Icon name="warning" size={17} />{trouble}</p>{/if}
   {#if step}
     <div class="work" role="status">
       <span class="bar" style:inline-size={`${step.done * 100}%`}></span>
-      <span class="stage">{stepOf(step)}</span>
+      <span class={['stage', (step.waiting || quiet) && 'waiting']}>{quiet ? t.waitingNet : stepOf(step)}</span>
       <button class="tap" onclick={() => stop.abort()}>{t.cancel}</button>
     </div>
   {:else}
-    {#if stuck && !problem}
+    {#if quiet && !trouble}
+      <p class="note" role="status"><span class="busy"></span>{t.waitingNet}</p>
+    {:else if stuck && !trouble}
       <p class="note stuck" role="status"><Icon name="warning" size={17} /><Inside /></p>
-    {:else if note && !problem}
+    {:else if note && !trouble}
       <p class="note" role="status">
-        <Icon name={own?.passage ? 'music' : 'warning'} size={17} /><span>{note}{#if better}{' '}<button class="use" onclick={() => take(better)}>{t.ownUse}</button>{/if}</span>
+        <Icon name={own?.passage ? 'music' : 'warning'} size={17} /><span>{note}{#if better}{' '}<button class="use" onclick={() => take(better)}>{t.ownUse}</button>{:else if file && own?.deaf === 'offline'}{' '}<button class="use" onclick={() => pickFile(file!, true)}>{t.retry}</button>{/if}</span>
       </p>
     {/if}
     {#if open}<button class="button" onclick={() => onmade(open)}>{t.backToVideo}</button>{/if}
@@ -395,6 +415,7 @@
   .work { flex: none; position: relative; height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 18px; padding-inline-end: 8px; border-radius: 9px; background: #26292d; overflow: hidden; }
   .work .bar { position: absolute; inset-block: 0; inset-inline-start: 0; background: #454a51; transition: inline-size 200ms linear; }
   .work .stage { position: relative; }
+  .work .waiting { color: var(--warn); }
   .work button { position: relative; height: 40px; padding: 0 14px; border-radius: var(--r-s); font-size: 13px; }
   .problem, .note { flex: none; display: flex; gap: 9px; line-height: 1.5; font-size: 14px; }
   .problem { color: var(--warn); }
