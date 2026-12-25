@@ -121,8 +121,9 @@ try {
   await back();
   check('when the line is back it goes on without a click, and no longer speaks of waiting', await soon(async () => (await bar()) > reached + 5 && !(await waits())), await stage());
   line.rate = Infinity;
-  const [first, second] = line.asked.slice(-2);
-  check('only what was missing is loaded', second[0] > first[0] + 400_000 && second[1] === first[1], line.asked.map((range) => range.join('-')).join(', '));
+  // A question can be asked twice when the line is not quite back yet, but never for a byte that is here.
+  const rest = line.asked.filter(([, last]) => last === line.asked.at(-1)[1]).map(([from]) => from);
+  check('only what was missing is loaded', rest.at(-1) > rest[0] + 400_000 && rest.every((from, k) => k === 0 || from >= rest[k - 1]), line.asked.map((range) => range.join('-')).join(', '));
 
   // The recitation is here, but the program that measures it is not.
   check('it also waits for its own program', (await soon(waits)) && !(await has('[role=alert]')) && askedFor('listen.worker') > 0, await stage());
