@@ -81,8 +81,8 @@ export const added = (one: Shifts = USUAL, two: Shifts = USUAL): Shifts => each(
 export const isEqual = (one: Shifts, two: Shifts): boolean => TEXTS.every((text) => same(one[text], two[text]));
 export const isUsual = (shifts: Shifts): boolean => isEqual(shifts, USUAL);
 
-/** The usual place of a text. The bar over the words of a prostration goes far beyond them, so these verses stay farther from the edge. */
-export function spotOf({ size, x, top, width, height, lines }: Block, ink: Ink, format: Format): Spot | null {
+/** The usual place of a text. The bar over the words of a prostration goes far beyond them, so these verses stay farther from the edge. `above` is the share of the height that belongs to the names. */
+export function spotOf({ size, x, top, width, height, lines }: Block, ink: Ink, format: Format, above = 0): Spot | null {
   const [first, last] = [lines[0], lines.at(-1)];
   if (!first || !last) return null;
   const [wide, high] = SIZE[format];
@@ -92,7 +92,8 @@ export function spotOf({ size, x, top, width, height, lines }: Block, ink: Ink, 
   const far = (pixels: number, of: number): number => Math.max(0, floor(pixels / of));
   const left = x - width / 2;
   const side = far(left - free(ink.side * size), wide);
-  const up = far(top - free(ink.up * size - (first.y - top)), high);
+  const over = ink.up * size - (first.y - top);
+  const up = far(top - Math.max(free(over), above * high + Math.max(0, over)), high);
   const down = far(high - top - height - free(ink.down * size - (top + height - last.y)), high);
   return { x: left / wide, y: top / high, width: width / wide, height: height / high, least: { x: -side, y: -up }, most: { x: side, y: down } };
 }
@@ -252,17 +253,26 @@ const BUTTONS = 0.45;
 /** So much of a text may be covered: it is still only the air around it. */
 const BARELY = 0.005;
 
-/** Where TikTok and Instagram draw over a tall video: their tabs, the buttons and the caption. The usual places keep clear of it, see ROOM. */
-export const COVERED: Record<Format, readonly Frame[]> = (({ side, top, bottom }) => ({
-  tall: [
-    { x: 0, y: 0, width: 1, height: top },
-    { x: 1 - side / 100, y: BUTTONS, width: side / 100, height: 1 - bottom - BUTTONS },
-    { x: 0, y: 1 - bottom, width: 1, height: bottom }
-  ],
-  square: [],
-  wide: []
-}))(ROOM.tall);
+/**
+ * Where TikTok and Instagram draw over a tall video: their tabs, the caption and the buttons. These are on the right, but on the
+ * left for people who have the app in Arabic. The usual places keep clear of all of it, see ROOM.
+ */
+const COVERED = (({ side, top, bottom }) => {
+  const buttons = { y: BUTTONS, width: side / 100, height: 1 - bottom - BUTTONS };
+  return {
+    always: [{ x: 0, y: 0, width: 1, height: top }, { x: 0, y: 1 - bottom, width: 1, height: bottom }],
+    right: { x: 1 - side / 100, ...buttons },
+    left: { x: 0, ...buttons }
+  };
+})(ROOM.tall);
 
-/** Would a text be under something there? */
-export const isCovered = (format: Format, { x, y, width, height }: Frame): boolean =>
-  COVERED[format].some((one) => Math.min(x + width, one.x + one.width) - Math.max(x, one.x) > BARELY && Math.min(y + height, one.y + one.height) - Math.max(y, one.y) > BARELY);
+const overlap = (one: Frame, two: Frame): boolean =>
+  Math.min(one.x + one.width, two.x + two.width) - Math.max(one.x, two.x) > BARELY && Math.min(one.y + one.height, two.y + two.height) - Math.max(one.y, two.y) > BARELY;
+
+/** What to show to somebody whose texts would be under something there. Nothing when they are not. */
+export function coveredFor(format: Format, texts: readonly Frame[]): readonly Frame[] {
+  const isUnder = (area: Frame): boolean => texts.some((text) => overlap(text, area));
+  const { always, right, left } = COVERED;
+  if (format !== 'tall' || ![...always, right, left].some(isUnder)) return [];
+  return [...always, ...(isUnder(right) || !isUnder(left) ? [right] : []), ...(isUnder(left) ? [left] : [])];
+}

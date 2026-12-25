@@ -2,11 +2,14 @@
   import { onDestroy } from 'svelte';
   import { Backdrop } from '../lib/backdrop.svelte';
   import { loadText } from '../lib/data';
+  import { insideApp } from '../lib/device';
   import { makeClips, retime } from '../lib/edit';
   import { messageOf } from '../lib/errors';
+  import { canExport } from '../lib/export';
   import type { Passage } from '../lib/ear';
   import { faceOf } from '../lib/fonts.svelte';
   import { listening, makeProject, type Before, type Step } from '../lib/make';
+  import { namesOf } from '../lib/names';
   import type { Own } from '../lib/own';
   import { loadPrefs, savePrefs } from '../lib/prefs';
   import { styleOf, textOf } from '../lib/render/frame';
@@ -16,7 +19,8 @@
   import Dialog from '../ui/Dialog.svelte';
   import Frame from '../ui/Frame.svelte';
   import Icon from '../ui/Icon.svelte';
-  import { rangeOf, stepOf } from '../ui/label';
+  import Inside from '../ui/Inside.svelte';
+  import { rangeOf, stepOf, versesOf } from '../ui/label';
   import { phone } from '../ui/screen.svelte';
   import ReciterList from './ReciterList.svelte';
   import SurahList from './SurahList.svelte';
@@ -31,15 +35,19 @@
     before: Before | null;
     /** Resolves when the video is on the screen. */
     onmade: (project: Project) => Promise<void>;
+    ondeleted: (id: string) => void;
   }
 
-  let { surahs, reciters, before, onmade }: Props = $props();
+  let { surahs, reciters, before, onmade, ondeleted }: Props = $props();
   const { t } = $derived(language);
   const prefs = loadPrefs();
   // svelte-ignore state_referenced_locally (only the values at the beginning count)
   const old = before?.project;
+  /** The way back to the open video. */
+  const open = $derived(before?.gone ? undefined : before?.project);
   /** A new video looks like the open one, or like the last one. */
   const look = old ?? prefs;
+  const names = old?.names ?? prefs.names;
   const backdrop = new Backdrop();
   const surahAt = (n: number) => surahs.find((surah) => surah.n === n) ?? surahs[0]!;
 
@@ -61,6 +69,8 @@
   let problem = $state('');
   let sheet = $state<'surah' | 'verses' | 'voice' | 'videos' | null>(null);
   let stop = new AbortController();
+  /** False in a browser that cannot make a video of any size. */
+  let able = $state(true);
   /** How often the internet came back: then the text is asked for again. */
   let connections = $state(0);
 
@@ -68,7 +78,6 @@
   const canOpen = $derived(number !== 1 && number !== 9);
   const withOpening = $derived(canOpen && basmala && first === 1);
   const ownName = $derived(file?.name.replace(/\.\w+$/, '') ?? '');
-  const versesOf = (range: { first: number; last: number }) => (range.first === range.last ? t.ayahN(language.num(range.first)) : t.ayahs(language.num(range.first), language.num(range.last)));
 
   const lacking = $derived(!file && !recites(reciter, number));
   /** The verses in the person's own sound, when other ones are chosen. */
@@ -80,10 +89,14 @@
   const note = $derived.by(() => {
     if (!isSecureContext) return t.errHttps;
     if (lacking) return t.errMissing;
+    if (!able) return t.errNoExport;
     if (!own) return !file && reciter.poor ? t.lowSound : '';
     const { passage } = own;
     return passage ? t.ownFound(language.join(t.surahOf(language.name(surahAt(passage.surah))), versesOf(passage))) : t.ownUnknown;
   });
+
+  /** All the work would be for nothing there, so it is said before anything else. */
+  const stuck = $derived(insideApp() && isSecureContext && !lacking);
 
   /** The first screen of the video as it will really be, split and sized by the same code. */
   const preview = $derived.by(() => {
@@ -95,6 +108,8 @@
     const [clip] = old?.surah === number ? retime(old.clips, text, [timing], look.format, peaks) : makeClips(text, [timing], look.format, peaks);
     return clip ? textOf(look, clip, text) : null;
   });
+
+  const style = $derived(styleOf(look, faceOf(look.font), namesOf({ names, first, last, sound: file ? { reciter: null, name: '' } : { reciter: reciter.key, name: reciter.name } }, surah)));
 
   function reciterOf(key: string): Reciter {
     return reciters.find((one) => one.key === key) ?? reciters[0]!;
@@ -124,7 +139,8 @@
     return () => making && stop.abort();
   });
 
-  void backdrop.show(old?.back ?? null);
+  canExport().then(({ ok }) => (able = ok), () => (able = false));
+  void backdrop.show(look.back);
   onDestroy(() => {
     stop.abort();
     backdrop.clear();
@@ -228,7 +244,8 @@
     making = true;
     await work(file ? 'times' : 'sound', async (signal, onstep) => {
       const project = await makeProject({ surah: number, first, last, basmala: withOpening, voice: file ?? reciter }, onstep, signal, before);
-      savePrefs(file ? { surah: number } : { surah: number, basmala, reciter: reciter.key });
+      const { back } = project; // it can come from a video of a time when nothing remembered it
+      savePrefs({ surah: number, ...(!file && { basmala, reciter: reciter.key }), ...(back && { back }) });
       await onmade(project);
     });
     making = false;
@@ -257,11 +274,11 @@
   {/if}
 {/snippet}
 
-{#snippet voicePart()}<ReciterList {reciters} chosen={file ? null : reciter.key} own={ownName} surah={number} ayah={first} onpick={pickVoice} />{/snippet}
+{#snippet voicePart()}<ReciterList {reciters} chosen={file ? null : reciter.key} own={ownName} {surah} {first} {last} onpick={pickVoice} />{/snippet}
 
 {#snippet picture()}
   <div class="fit" style:--ratio={{ tall: 9 / 16, square: 1, wide: 16 / 9 }[look.format]}>
-    <div class="screen"><Frame text={preview} style={styleOf(look, faceOf(look.font))} back={backdrop.source} beat={backdrop.beat} label={preview ? language.join(t.surahOf(language.name(surah)), versesOf({ first, last })) : ''} /></div>
+    <div class="screen"><Frame text={preview} {style} back={backdrop.source} beat={backdrop.beat} label={preview ? language.join(t.surahOf(language.name(surah)), versesOf({ first, last })) : ''} /></div>
   </div>
 {/snippet}
 
@@ -274,13 +291,15 @@
       <button class="tap" onclick={() => stop.abort()}>{t.cancel}</button>
     </div>
   {:else}
-    {#if note && !problem}
+    {#if stuck && !problem}
+      <p class="note stuck" role="status"><Icon name="warning" size={17} /><Inside /></p>
+    {:else if note && !problem}
       <p class="note" role="status">
         <Icon name={own?.passage ? 'music' : 'warning'} size={17} /><span>{note}{#if better}{' '}<button class="use" onclick={() => take(better)}>{t.ownUse}</button>{/if}</span>
       </p>
     {/if}
-    {#if old}<button class="button" onclick={() => onmade(old)}>{t.backToVideo}</button>{/if}
-    <button class="make" disabled={lacking || !isSecureContext} onclick={make}>{old ? t.makeNew : t.make}<Icon name="arrow" size={20} stroke={2.25} flip /></button>
+    {#if open}<button class="button" onclick={() => onmade(open)}>{t.backToVideo}</button>{/if}
+    <button class="make" disabled={lacking || !isSecureContext} onclick={make}>{open ? t.makeNew : t.make}<Icon name="arrow" size={20} stroke={2.25} flip /></button>
   {/if}
 {/snippet}
 
@@ -328,7 +347,7 @@
 </div>
 
 {#if sheet === 'videos'}
-  <Videos {surahs} {reciters} onopen={onmade} onclose={() => (sheet = null)} />
+  <Videos {surahs} {reciters} shown={old?.back ? [old.back.blob] : []} onopen={onmade} {ondeleted} onclose={() => (sheet = null)} />
 {:else if sheet}
   <Dialog title={{ surah: t.surah, verses: t.tabAyahs, voice: t.reciter }[sheet]} onclose={() => (sheet = null)}>
     <div class="sheet">
@@ -346,7 +365,7 @@
 {/if}
 
 <style>
-  .room { height: 100dvh; min-height: 600px; display: grid; grid-template: 52px minmax(0, 1fr) / minmax(0, 1fr); }
+  .room { height: 100dvh; min-height: 520px; display: grid; grid-template: 52px minmax(0, 1fr) / minmax(0, 1fr); }
   .top { display: flex; align-items: center; justify-content: space-between; padding: 0 20px; border-bottom: 1px solid var(--line); }
   .top h1 { font: 700 18px/1 var(--title); }
   .links { display: flex; gap: 20px; }
@@ -380,6 +399,7 @@
   .problem, .note { flex: none; display: flex; gap: 9px; line-height: 1.5; font-size: 14px; }
   .problem { color: var(--warn); }
   .note { color: #c9ccd1; }
+  .stuck { color: #ffd9a0; }
   .problem :global(svg), .note :global(svg) { margin-top: 2px; }
   .use { font-weight: 700; text-decoration: underline; text-underline-offset: 5px; }
 
@@ -399,7 +419,6 @@
   @media (pointer: coarse) { .range input, .hint, .small, .work button { height: 44px; } }
 
   @media (max-width: 350px) {
-    .room { min-height: 540px; }
     .top { padding: 0 14px; }
     .links { gap: 10px; }
   }

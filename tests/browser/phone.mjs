@@ -22,6 +22,19 @@ const size = async (width, height) => {
   await page.setViewport({ width, height, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   await settle(400);
 };
+/** Small phones, and larger ones while the browser shows its bars. */
+const SMALL = [[390, 664], [375, 553], [360, 560]];
+/** Goes through the small screens and tells where something is wrong. */
+const onSmall = async (question) => {
+  const wrong = [];
+  for (const [width, height] of SMALL) {
+    await size(width, height);
+    const answer = (await fits()) ? await question(height) : 'does not fit';
+    if (answer) wrong.push(`${width}x${height}: ${answer}`);
+  }
+  await size(390, 844);
+  return wrong.join(', ');
+};
 const choice = async (k) => {
   await (await page.$$('.choice'))[k].tap();
   await settle(450);
@@ -50,7 +63,8 @@ try {
   await size(844, 390);
   check('start fits a turned phone', (await fits()) && (await page.$eval('.make', (node) => node.getBoundingClientRect().bottom <= innerHeight)));
   await shot('phone-1-turned');
-  await size(390, 844);
+  const low = await onSmall(() => page.$eval('.make', (node) => (node.getBoundingClientRect().bottom <= innerHeight ? '' : 'the button is below the edge')));
+  check('start fits small phones', low === '', low);
 
   await choice(0);
   check('the list opens at the chosen surah', await chosenSeen());
@@ -151,7 +165,13 @@ try {
     await size(844, 390);
     check(`sheet «${name}» fits a turned phone`, await fits());
     await shot(`${file}-turned`);
-    await size(390, 844);
+    const covered = await onSmall((height) =>
+      page.evaluate((least) => {
+        const [picture, sheet] = ['.stage .screen', '.sheet'].map((selector) => document.querySelector(selector).getBoundingClientRect());
+        return picture.bottom > sheet.top || picture.height < least ? `${Math.round(picture.height)} px of the picture, ${Math.round(sheet.top - picture.bottom)} px free` : '';
+      }, height * 0.3)
+    );
+    check(`sheet «${name}» leaves the picture large enough on small phones`, covered === '', covered);
     if (file.endsWith('meaning')) {
       await page.tap('#meaning');
       for (const [width, height] of [[390, 422], [360, 320]]) {

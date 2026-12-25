@@ -18,7 +18,7 @@
   let { studio, backdrop, placing, onpart }: { studio: Studio; backdrop: Backdrop; placing: Placing; onpart?: () => void } = $props();
   const { t } = $derived(language);
   const project = $derived(studio.project);
-  // The small pictures of the looks show only the middle of a tall frame. So the texts stand there, wherever somebody has moved them.
+  // The small pictures of the looks show only the middle of a tall frame. So the texts stand there, wherever somebody has moved them, and the names have no room.
   const text = $derived({ ...textOf(project, studio.clip, studio.text), shift: undefined });
   const tile = $derived({ ...project, format: 'tall' as const, shift: null });
   const face = $derived(faceOf(project.font));
@@ -29,8 +29,8 @@
   let fonts = $state(false);
   let opener = $state<HTMLButtonElement>();
 
-  const SHAPES: { id: Format; ratio: string; box: string }[] = [
-    { id: 'tall', ratio: '9:16', box: '10px 17px' },
+  const SHAPES: { id: Format; ratio?: string; box: string }[] = [
+    { id: 'tall', box: '10px 17px' },
     { id: 'square', ratio: '1:1', box: '15px 15px' },
     { id: 'wide', ratio: '16:9', box: '21px 12px' }
   ];
@@ -58,7 +58,7 @@
   }
 
   function remove(): void {
-    studio.change({ back: null });
+    studio.restyle({ back: null });
     studio.kept = null;
   }
 
@@ -66,7 +66,7 @@
   function comeBack(event: MouseEvent): void {
     if (project.back || !studio.kept) return;
     event.preventDefault();
-    studio.change({ back: studio.kept });
+    studio.restyle({ back: studio.kept });
   }
 
   async function open(event: Event & { currentTarget: HTMLInputElement }): Promise<void> {
@@ -75,7 +75,7 @@
     if (!file) return;
     problem = '';
     try {
-      studio.change({ back: await keepBack(file) });
+      studio.restyle({ back: await keepBack(file) });
     } catch (error) {
       problem = messageOf(error);
     }
@@ -108,9 +108,9 @@
   <div class="group">
     {#if project.back}
       {const back = $derived(project.back)}
-      <label class="slide">{t.dim}<input type="range" min="0" max="0.9" step="0.05" value={back.dim} oninput={(event) => studio.change({ back: { ...back, dim: event.currentTarget.valueAsNumber } }, 'dim')} /></label>
+      <label class="slide">{t.dim}<input type="range" min="0" max="0.9" step="0.05" value={back.dim} oninput={(event) => studio.restyle({ back: { ...back, dim: event.currentTarget.valueAsNumber } }, 'dim')} /></label>
       {#if backdrop.source && isCut(backdrop.source, project.format)}
-        <label class="slide">{t.place}<input type="range" dir="ltr" min="0" max="1" step="0.01" value={back.place ?? 0.5} oninput={(event) => studio.change({ back: { ...back, place: event.currentTarget.valueAsNumber } }, 'place')} /></label>
+        <label class="slide">{t.place}<input type="range" dir="ltr" min="0" max="1" step="0.01" value={back.place ?? 0.5} oninput={(event) => studio.restyle({ back: { ...back, place: event.currentTarget.valueAsNumber } }, 'place')} /></label>
       {/if}
       <button class="link" onclick={remove}>{t.removeOwn}</button>
     {/if}
@@ -124,16 +124,17 @@
       <Switch label={t.meaning} on={project.showTafsir} onchange={(showTafsir) => studio.restyle({ showTafsir })} />
       <Switch label={t.numbers} on={project.showNumbers} onchange={(showNumbers) => studio.restyle({ showNumbers })} />
     </div>
+    <Switch label={t.names} on={project.names ?? false} onchange={(names) => studio.restyle({ names })} />
   </div>
 </div>
 
 <div class="shapes" role="group" aria-label={t.shape}>
   {#each SHAPES as { id, ratio, box } (id)}
     {const on = $derived(project.format === id)}
-    <button class={['shape tap', { on }]} aria-pressed={on} onclick={() => studio.restyle({ format: id })}>
+    <button class={['shape tap', { on }]} aria-pressed={on} title={ratio ? undefined : t.tallFor} onclick={() => studio.restyle({ format: id })}>
       <span class="box"><span style:width={box.split(' ')[0]} style:height={box.split(' ')[1]}></span></span>
       <span>{t[id]}</span>
-      <small dir="ltr">{language.num(ratio)}</small>
+      {#if ratio}<small dir="ltr">{language.num(ratio)}</small>{:else}<small>{t.reels}</small>{/if}
     </button>
   {/each}
 </div>

@@ -15,7 +15,8 @@ const BACK: Record<BackError['code'], Sentence> = { codec: 'errCodec', broken: '
 const FONT: Record<FontProblem, Sentence> = { load: 'errOffline', early: 'errAny', broken: 'errFont', letters: 'errNoKurdish', lost: 'errFontLost' };
 const STORE: Record<StoreProblem, Sentence> = { full: 'errSpace', denied: 'errPrivate', blocked: 'errOldTab', newer: 'errNewer', failed: 'errAny' };
 const EXPORT: Record<ExportProblem, Sentence> = {
-  unsupported: 'errNoExport',
+  unsupported: 'errQuality', // the window for the download has asked before whether any quality works
+  'long-sound': 'errLong',
   'no-space': 'errSpace',
   'broken-sound': 'errBroken',
   'broken-back': 'errBack',

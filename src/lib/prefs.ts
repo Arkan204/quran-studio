@@ -1,5 +1,5 @@
 import { NAME } from './name';
-import type { ExportOptions, Font, Format, Shifts } from './types';
+import type { Background, ExportOptions, Font, Format, Shifts } from './types';
 
 /** What the person chose last time, so the next video starts the same way. Saved projects never depend on it. */
 export interface Prefs {
@@ -13,9 +13,12 @@ export interface Prefs {
   shift: Shifts | null;
   showTafsir: boolean;
   showNumbers: boolean;
+  names: boolean;
   font: Font | null;
   /** The person's own fonts, so every video can have them. */
   fonts: Font[];
+  /** The person's own background, when the last video had one. */
+  back: Background | null;
   size: ExportOptions['size'];
   fps: ExportOptions['fps'];
 }
@@ -33,8 +36,10 @@ const START: Prefs = {
   shift: null,
   showTafsir: true,
   showNumbers: true,
+  names: true,
   font: null,
   fonts: [],
+  back: null,
   size: 1080,
   fps: 30
 };
@@ -50,6 +55,12 @@ export function loadPrefs(): Prefs {
   } catch {
     return { ...START };
   }
+}
+
+/** The files that the next video may need, although no video of today has them. */
+export function keptFiles(): string[] {
+  const { font, fonts, back } = loadPrefs();
+  return [...[font, ...fonts].flatMap((one) => one?.id ?? []), ...(back ? [back.blob] : [])];
 }
 
 export function savePrefs(patch: Partial<Prefs>): void {

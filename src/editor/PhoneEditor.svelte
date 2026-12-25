@@ -166,10 +166,14 @@
   .sheet-body.scroll > :global(*) { flex: none; }
   .sheet-body.scroll > :global(.list) { overflow: visible; }
 
-  /* Whoever moves the texts needs the picture as large as it can be. */
+  /* Whoever changes something needs the picture as large as it can be. */
   @media (max-height: 800px) {
-    .phone:has(.low) > header { display: none; }
-    .phone:has(.low) .stage { padding-top: 10px; }
+    .phone:has(.sheet) > header { display: none; }
+    .phone:has(.sheet) .stage { padding-top: 10px; }
+  }
+  /* But not while somebody writes: the keyboard of an iPhone lies over the page, and the field would be under it. */
+  @media (max-height: 800px) and (min-height: 501px) {
+    .sheet:not(.low, :has(:global(#meaning:focus))) { height: 56dvh; }
   }
 
   /* A turned phone: the picture on one side, everything else on the other. */
@@ -185,7 +189,6 @@
     .phone > :global(.strip) { grid-area: 5 / 2; height: auto; }
     nav { grid-area: 6 / 2; padding-block: 0 env(safe-area-inset-bottom); }
     .sheet { grid-area: 4 / 2 / -1 / 3; height: auto; }
-    .phone:has(.sheet) > header { display: none; }
   }
   /* The keyboard is open: what is left belongs to the field for the meaning, and to the picture that shows the new lines. */
   @media (max-height: 500px) {

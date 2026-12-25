@@ -147,10 +147,9 @@ the Arabic text is not shown. Then name the folder in a file `.env.local`:
    `short`, so take them out where you write another one.
 2. `node scripts/build-index.mjs <folder>` checks the files and writes the index for the search.
 3. Write a `source.json` that says whose words they are: `{ "ckb": "…", "en": "…" }`. A name in one language is enough, and with
-   `{}` the app names nobody. The link "Found a mistake? Tell us" leads to our issues: put an address of your own into
-   `src/start/ReciterList.svelte`. If your authors have terms of their own, add them to `licences/site.txt`. If you keep some
-   meanings of this repository, ask the owner of the book first, name the book, too, and add the text of `licences/meanings.txt`
-   there.
+   `{}` the app names nobody. "Found a mistake?" writes to us: put addresses of your own into `src/lib/report.ts`. If your
+   authors have terms of their own, add them to `licences/site.txt`. If you keep some meanings of this repository, ask the owner
+   of the book first, name the book, too, and add the text of `licences/meanings.txt` there.
 4. For another language, change the words that the studio knows. They stand in `kurdish.ts`, `endings.ts`, `openings.ts`,
    `pairs.ts` and `roots.ts` in `src/lib/edit` and say where a sentence may be divided. Write your letters into `LETTERS` in
    `src/lib/render/fonts.ts`, and take the fonts that then get a warning sign in the list out of `GIVEN` in

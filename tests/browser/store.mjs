@@ -192,11 +192,26 @@ async function tests({ page }) {
     };
     for (const key of ['font-list', 'font-video', 'font-nobody']) await store.putBlob(key, new Blob(['x']));
     await store.saveProject(sample('e', { font: { id: 'font-video', name: 'x' } }));
-    const list = [{ id: 'font-list', name: 'x' }];
+    const list = ['font-list'];
     const seen = [await later(0, list), await later(1, list)];
-    await store.deleteProject('e');
+    await store.deleteProject('e', list);
     return [...seen, await later(1, list), await later(2, list), await later(3, []), await later(4, [])];
   });
+  const backs = await page.evaluate(async () => {
+    await store.putBlob('back-mine', new Blob(['x']));
+    await store.putBlob('back-other', new Blob(['x']));
+    for (const [id, blob] of [['f', 'back-mine'], ['g', 'back-other']]) await store.saveProject(sample(id, { back: { kind: 'image', blob, dim: 0.4 } }));
+    for (const id of ['f', 'g']) await store.deleteProject(id, ['back-mine']);
+    const [mine, other] = await Promise.all(['back-mine', 'back-other'].map((key) => store.getBlob(key)));
+    const real = Date.now;
+    for (const hours of [0, 25]) {
+      Date.now = () => real() + hours * 3600e3;
+      await store.tidy([]);
+    }
+    Date.now = real;
+    return `${Boolean(mine)} ${Boolean(other)} ${Boolean(await store.getBlob('back-mine'))}`;
+  });
+  check('a background that the next video begins with outlives the video it was in, but only as long as it is needed', backs === 'true false false', backs);
   check('an own font stays as long as it is in the list or in a video, and then for a day', fonts.join(' | ') === 'font-list font-nobody font-video | font-list font-video | font-list font-video | font-list | font-list | ', fonts.join(' | '));
 
   const devtools = await page.createCDPSession();

@@ -276,9 +276,10 @@ async function onPhone() {
     for (let [left] = await longest(1); left > 0; left--) await next();
     await page.tap('#meaning');
     const hidden = [];
-    /** Touches the line of this word, near the upper edge of the panel. */
+    /** Touches the line of this word, near the upper edge of the panel. In a long text it may first have to come down into the field. */
     const touchLine = async (word) => {
       await point(word);
+      await page.$eval('#meaning', (area, y) => (area.scrollTop += Math.min(0, y - area.getBoundingClientRect().top - 20)), (await lineOf(page))[1]);
       const [, line] = await lineOf(page);
       await page.$eval('.content', (panel, y) => (panel.scrollTop += y - panel.getBoundingClientRect().top - 30), line);
       await page.touchscreen.tap(...(await lineOf(page)));

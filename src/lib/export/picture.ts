@@ -1,5 +1,5 @@
 import { Mp4OutputFormat, NullTarget, Output, Quality, VideoSample, VideoSampleSource, type EncodedPacket } from 'mediabunny';
-import { drawFrame, textBox, type FrameStyle, type FrameText } from '../render/frame.ts';
+import { drawFrame, nameBoxes, textBox, type FrameStyle, type FrameText } from '../render/frame.ts';
 import { openConverter, type Converter } from './converter.ts';
 import { PixelReader } from './pixels.ts';
 import type { Part } from './plan.ts';
@@ -9,10 +9,16 @@ import { COLORS, evenArea, type Area } from './yuv.ts';
 
 export type Emit<Meta> = (packet: EncodedPacket, meta?: Meta) => Promise<void>;
 
-/** What one frame of the video shows. */
-export interface View {
+/** The writing on one frame of the video, and how visible it is. */
+export interface Shot {
   text: FrameText | null;
   alpha: number;
+  /** The same for the names at the top. */
+  shown: number;
+}
+
+/** What one frame of the video shows. */
+export interface View extends Shot {
   /** The person's own picture, already in the size of the frame. */
   back?: CanvasImageSource;
   /** True when `back` is another picture than in the frame before. */
@@ -43,13 +49,15 @@ export class Painter {
   /** Resolves with false when the frame looks like the one before. */
   async paint(view: View): Promise<boolean> {
     const { last, picture, pen } = this;
-    const { text, alpha, back, moved } = view;
+    const { text, alpha, shown, back, moved } = view;
     const everything = !last || moved;
-    if (!everything && text === last.text && alpha === last.alpha) return false;
+    if (!everything && text === last.text && alpha === last.alpha && shown === last.shown) return false;
 
     const { width, height } = picture;
-    const box = text && textBox(text, this.style, width, height, back !== undefined);
-    const area = evenArea(everything ? { x: 0, y: 0, width, height } : around(this.box, box), width, height);
+    const onPicture = back !== undefined;
+    const box = text && textBox(text, this.style, width, height, onPicture);
+    const changed = around([this.box, box, ...(shown === last?.shown ? [] : nameBoxes(this.style, width, height, onPicture))]);
+    const area = evenArea(everything ? { x: 0, y: 0, width, height } : changed, width, height);
     this.last = view;
     this.box = box;
     if (area.width === 0 || area.height === 0) return false;
@@ -58,19 +66,20 @@ export class Painter {
     pen.beginPath();
     pen.rect(area.x, area.y, area.width, area.height);
     pen.clip();
-    drawFrame(pen, width, height, text, this.style, alpha, back);
+    drawFrame(pen, width, height, text, this.style, alpha, back, shown);
     pen.restore();
     this.converter.convert(area, await this.reader.read(area));
     return true;
   }
 }
 
-/** The smallest area that holds both. */
-function around(a: Area | null, b: Area | null): Area {
-  if (!a || !b) return a ?? b ?? { x: 0, y: 0, width: 0, height: 0 };
-  const x = Math.min(a.x, b.x);
-  const y = Math.min(a.y, b.y);
-  return { x, y, width: Math.max(a.x + a.width, b.x + b.width) - x, height: Math.max(a.y + a.height, b.y + b.height) - y };
+/** The smallest area that holds all of them. */
+function around(boxes: (Area | null)[]): Area {
+  const areas = boxes.filter((box) => box !== null);
+  if (areas.length === 0) return { x: 0, y: 0, width: 0, height: 0 };
+  const x = Math.min(...areas.map((area) => area.x));
+  const y = Math.min(...areas.map((area) => area.y));
+  return { x, y, width: Math.max(...areas.map((area) => area.x + area.width)) - x, height: Math.max(...areas.map((area) => area.y + area.height)) - y };
 }
 
 /** Puts the finished packets of every part into the video, as often as the part is shown. */

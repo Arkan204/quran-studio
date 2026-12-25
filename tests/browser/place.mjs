@@ -11,7 +11,7 @@ const usual = { x: 0, y: 0 };
 const { browser, page, problems, shot } = await open({ width: 1366, height: 768 });
 try {
   const ways = waysOf(page);
-  const { has, buttonOf, press, make, next, textOf } = ways;
+  const { has, buttonOf, press, withoutNames, make, next, textOf } = ways;
   const { picture, frames, middle, chosen, stored } = toolOf(page, ways);
   const playing = async () => (await textOf('.transport .time b')) !== (await settle(400), await textOf('.transport .time b'));
 
@@ -33,6 +33,7 @@ try {
     await settle(120);
   };
 
+  await withoutNames();
   await make('93');
   check('the row in the look says that nothing is moved', (await textOf('.texts .name')) === 'ئاسایی');
   await (await buttonOf('شوێنی دەقەکان', '.pane')).focus();

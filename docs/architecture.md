@@ -35,10 +35,10 @@ These are the promises that the studio makes. A change that breaks one of them i
 7. **A size of its own changes one text of one part and nothing else** (`Clip.size`). It counts from the size that the app
    finds for this part. A press is a step of 10 %, or as much of it as still fits (`roomFor`). The percent on the screen is
    the size that is drawn (`sizesOf`), never only the one that is kept.
-8. **A moved text stays in the picture and never covers the other one** (`settled` in `lib/render/place.ts`). A project only keeps
-   how far a person has moved it from its usual place, in shares of the picture: in the whole video (`Project.shift`), and on top
-   of that in one part (`Clip.shift`). Where it really stands is worked out for every part, because their texts are not equally
-   long. A video in which nobody has moved anything looks exactly as before.
+8. **A moved text stays in the picture and never covers the other one, or the names** (`settled` in `lib/render/place.ts`).
+   A project only keeps how far a person has moved it from its usual place, in shares of the picture: in the whole video
+   (`Project.shift`), and on top of that in one part (`Clip.shift`). Where it really stands is worked out for every part,
+   because their texts are not equally long. A video in which nobody has moved anything looks exactly as before.
 9. **A line break in the Kurdish text belongs to the person.** The picture, a split, a join and another voice keep it. Enter
    never splits. The button "Split here" and Ctrl+Enter do, always between two words.
 10. **Nothing of the person leaves the device.** The only requests to others are for recitations. No analytics, no fonts and
@@ -62,7 +62,7 @@ These are the promises that the studio makes. A change that breaks one of them i
 | `lib/search/` | Finds verses in Arabic and Kurdish spelling, in a worker |
 | `lib/sound/` | Loads recitations (`recite.ts`), reads MP3 frames (`mp3.ts`, `track.ts`), times (`times.ts`), loudness and pauses (`listen.ts`, `pauses.ts`), plays (`player.ts`), guesses times from pauses when nothing else is possible (`guess.ts`) |
 | `lib/ear/` | Recognises verses in a sound with a small neural network, in a worker |
-| `lib/edit/` | Pure functions on lists of parts: the first cut and what a new video keeps from the open one (`make.ts`), where a verse and its meaning are divided (`stops.ts`, `kurdish.ts` and `match.ts`; `known.ts` for the few places that stand in the data), all changes (`change.ts`), the text at the cursor (`part.ts`). When nothing changes they return the same list |
+| `lib/edit/` | Pure functions on lists of parts: the first cut and what a new video keeps from the open one (`make.ts`), where a verse and its meaning are divided (`stops.ts`, `kurdish.ts` and `match.ts`; `known.ts` for the few places that stand in the data), all changes (`change.ts`), the text at the cursor (`part.ts`), and which part beside a meaning that passes too quickly can give it time (`cure.ts`). When nothing changes they return the same list |
 | `lib/render/` | Draws one picture of the video: `drawFrame` in `frame.ts`, the lines in `layout.ts`, the texts that a person has moved in `place.ts`, the looks in `looks.ts`, the fonts in `fonts.ts`, which also measures how large a font looks |
 | `lib/export/` | Makes the MP4 in a worker. The sound is brought to -16 LUFS there; the preview is not |
 | `lib/sample.svelte.ts` | Lets a reciter be heard in the list |
@@ -70,6 +70,9 @@ These are the promises that the studio makes. A change that breaks one of them i
 | `lib/fonts.svelte.ts` | The fonts to choose from for the meaning, and the person's own ones. Each is loaded when somebody sees it |
 | `lib/store.ts`, `lib/peaks.ts`, `lib/prefs.ts`, `lib/tabs.ts` | Keep everything on the device, and keep two tabs with the same video in step |
 | `lib/errors.ts` | What the person reads when something went wrong |
+| `lib/device.ts` | What the studio has to know about the phone: an iPhone, or the small browser inside another app |
+| `lib/names.ts`, `lib/render/names.ts` | The surah and the reciter at the top of a video: which words, and where they stand |
+| `lib/report.ts` | The email and the form for a mistake, with the verse in them |
 | `public/sw.js` | Keeps the site on the device for days without internet |
 
 The files in `public/data` have [a page of their own](data.md).

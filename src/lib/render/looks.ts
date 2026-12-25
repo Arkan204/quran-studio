@@ -15,7 +15,8 @@ export const LOOKS: Look[] = [
       [1, '#F3E0C4']
     ],
     arabic: '#142132',
-    tafsir: '#2C3D50'
+    tafsir: '#2C3D50',
+    reciter: 0.84
   },
   { id: 'green', name: 'سەوز', back: '#123F37', arabic: '#FBF8EC', tafsir: '#BFDACF' },
   { id: 'black', name: 'ڕەش', back: '#050505', arabic: '#FFFFFF', tafsir: '#C9C9C9' }

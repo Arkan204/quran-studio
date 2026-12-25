@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { approve, arabicOf, canSplit, clipAt, dropShifts, isRushed, joinNext, keepTimes, labelOf, makeClips, moveEdge, numbersOf, passOn, retime, setShift, setSize, setText, splitAt, splitClip, splitPoints } from '../src/lib/edit';
+import { approve, arabicOf, canSplit, clipAt, cured, cureOf, dropShifts, isRushed, joinNext, keepTimes, labelOf, makeClips, moveEdge, numbersOf, passOn, retime, setShift, setSize, setText, splitAt, splitClip, splitPoints } from '../src/lib/edit';
 import { shifted, timingsOf } from '../src/lib/sound/times';
 import type { Clip, Format, Peaks, SurahText, Timing } from '../src/lib/types';
 import { ALL, divided, expectAlike, expectSound, halves, kurdishWords, lengthOf, shown, silence, textOf, timed, whole, wordsOf } from './verses';
@@ -428,6 +428,20 @@ describe('editing', () => {
     expect(moved(retime(two, text, slow, 'tall', silence(lengthOf(slow))))).toEqual([['4:0', lower], ['4:3', lower]]);
   });
 
+  it('loses no own size and no own place when a part is joined with one that has none', () => {
+    const [size, shift] = [{ arabic: 1, tafsir: 1.2 }, { arabic: { x: 0, y: 0 }, tafsir: { x: 0, y: 0.1 } }];
+    const own = setShift(setSize(clips, '2:0', size), '2:0', shift);
+    expect(joinNext(own, '1:0', text)[0]).toMatchObject({ id: '1:0', size, shift });
+    expect(joinNext(own, '2:0', text)[1]).toMatchObject({ id: '2:0', size, shift });
+    const other = { arabic: 0.8, tafsir: 1 };
+    const both = setSize(own, '1:0', other);
+    expect(joinNext(both, '1:0', text)[0]).toMatchObject({ size: other, shift });
+    const usual = setSize(both, '1:0', { arabic: 1, tafsir: 1 });
+    expect(usual).toEqual(own);
+    expect(joinNext(usual, '1:0', text)[0]).toMatchObject({ size, shift });
+    expect(Object.keys(joinNext(clips, '1:0', text)[0]!)).toEqual(Object.keys(clips[0]!));
+  });
+
   it('finds the clip that is on the screen', () => {
     const gaps = [{ ...clips[0]!, start: 1, end: 2 }, { ...clips[1]!, start: 2, end: 3 }, { ...clips[2]!, start: 8, end: 9 }];
     expect([-1, 0, 1, 1.99, 2, 5, 8, 100].map((t) => clipAt(gaps, t))).toEqual([0, 0, 0, 0, 1, 1, 2, 2]);
@@ -486,6 +500,82 @@ describe('editing', () => {
     const without = retime(mine, text, slow.slice(1), 'tall', long);
     expect(without.map(({ id, text: shownText }) => [id, shownText])).toEqual([['2:0', clips[1]!.text], ...mine.slice(1).map((clip) => [clip.id, clip.text])]);
     expect(retime(mine, text, [], 'tall', long)).toBe(mine);
+  });
+});
+
+describe('a meaning that is gone before anybody can have read it', () => {
+  /** These clips one after the other, each with a length in seconds. */
+  const inTime = (list: [Clip, number][]): Clip[] => {
+    let at = 0;
+    return list.map(([clip, length]) => ({ ...clip, start: at, end: (at += length) }));
+  };
+  const text = textOf(93);
+  const ids = (clips: readonly Clip[]): string[] => clips.map(({ id }) => id);
+  const letters = (clip: Clip): number => clip.text.replace(/[^\p{L}\p{N}]/gu, '').length;
+
+  it('is read together with the other part of its verse', () => {
+    const [one, two] = halves(93, 4);
+    for (const [first, second, id, side] of [[0.3, 7, one.id, 'next'], [7, 0.3, two.id, 'before']] as const) {
+      const clips = inTime([[whole(text, 3), 9], [one, first], [two, second], [whole(text, 5), 9]]);
+      expect(clips.filter(isRushed).map((clip) => clip.id)).toEqual([id]);
+      const cure = cureOf(clips, id, text)!;
+      expect(cure.side).toBe(side);
+      expect(cure.clips.filter(isRushed)).toEqual([]);
+      expect(wordsOf(cure.clips)).toEqual(wordsOf(clips));
+      expect(kurdishWords(cure.clips[1]!.text)).toEqual(kurdishWords(text.tafsir[3]!.short));
+      expect([cure.clips[1]!.start, cure.clips[1]!.end]).toEqual([9, 16.3]);
+    }
+  });
+
+  it('is otherwise read with the verse beside it that has less to read', () => {
+    const sides = Array.from({ length: 9 }, (_, k) => {
+      const [before, clip, after] = [whole(text, k + 1), whole(text, k + 2), whole(text, k + 3)];
+      const { side } = cureOf(inTime([[before, 12], [clip, 0.3], [after, 12]]), clip.id, text)!;
+      expect(side, clip.id).toBe(letters(before) < letters(after) ? 'before' : 'next');
+      return side;
+    });
+    expect(new Set(sides).size).toBe(2);
+  });
+
+  it('stays as it is when that would help nobody', () => {
+    const opening: Clip = { id: '0:0', spans: [{ ayah: 0, from: 0, to: 4 }], start: 0, end: 0, text: text.basmala ?? 'بە ناوی خودا', check: [] };
+    const long = textOf(2);
+    const [one, two] = halves(2, 255, 25);
+    for (const [clips, of] of [
+      [inTime([[opening, 8], [whole(text, 1), 0.2]]), text], // the basmala always stands alone
+      [inTime([[whole(text, 4), 0.3], [whole(text, 5), 0.3]]), text], // both together would be too quick as well
+      [inTime([[one, 60], [two, 1]]), long], // more than one screen can hold
+      [inTime([[whole(text, 4), 0.3]]), text]
+    ] as const) {
+      const quick = clips.filter(isRushed);
+      expect(quick.length).toBeGreaterThan(0);
+      for (const { id } of quick) expect(cureOf(clips, id, of)).toBeNull();
+      expect(cured(clips, of)).toBe(clips);
+    }
+    expect(cureOf(inTime([[whole(text, 4), 9]]), 'nobody', text)).toBeNull();
+  });
+
+  it('is joined everywhere at once when somebody wants that, and no word is lost', () => {
+    let [before, after] = [0, 0];
+    for (const surah of [2, 26, 55, 78, 93]) {
+      const own = textOf(surah);
+      const timings = timed(own);
+      // Some of them stay long enough, others only for a moment, always in the same order.
+      const clips = inTime(makeClips(own, timings, 'tall', silence(lengthOf(timings))).map((clip, k) => [clip, 0.3 + (letters(clip) * (((k * 7) % 11) + 2)) / 150]));
+      const now = cured(clips, own);
+      before += clips.filter(isRushed).length;
+      after += now.filter(isRushed).length;
+      expect(wordsOf(now)).toEqual(wordsOf(clips));
+      expect(now.flatMap((clip) => kurdishWords(clip.text))).toEqual(clips.flatMap((clip) => kurdishWords(clip.text)));
+      expect(new Set(ids(now)).size).toBe(now.length);
+      expectSound(now, clips.at(-1)!.end);
+      // What nobody had to touch is still the very same clip.
+      const old = new Set(clips);
+      for (const clip of now) if (!old.has(clip)) expect(wordsOf([clip]).length, clip.id).toBeLessThanOrEqual(20);
+      expect(cured(now, own)).toBe(now);
+    }
+    expect(before).toBeGreaterThan(100);
+    expect(after).toBeLessThan(before * 0.6); // the others have no neighbour that could help
   });
 });
 

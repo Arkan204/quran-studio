@@ -9,7 +9,7 @@ import { check, finish, open, videosOf } from './chrome.mjs';
 import { settle, waysOf } from './ways.mjs';
 
 const { browser, page, problems, shot } = await open();
-const { has, press, make, made, kept } = waysOf(page);
+const { count, has, press, make, made, kept, prefs } = waysOf(page);
 const videos = await videosOf(browser);
 const files = await mkdtemp(join(tmpdir(), 'studio-'));
 const picture = join(files, 'orange.png');
@@ -80,10 +80,34 @@ try {
   await page.keyboard.press('Escape');
   await settle(300);
   await page.click('[data-ayah="11"]');
+  const { back } = await prefs();
+  check('it is remembered for the next video', back?.blob === project.back.blob);
+  await prefs({ back: null }); // as if the video came from the time when nothing remembered it
   await page.click('.make');
   await made();
   const [next] = await kept();
   check('the next video has the same background and hides the meaning too', next.id !== project.id && next.back?.blob === project.back.blob && next.showTafsir === false);
+
+  // Who tidies up the list of videos does not lose the own background with it.
+  await page.click('.logo');
+  await page.waitForSelector('.four .row');
+  await settle(500);
+  await press('ڤیدیۆکانی پێشوو');
+  await page.waitForSelector('article canvas');
+  for (let left = await count('article'); left > 0; left--) {
+    await page.click('article .tools button:last-child');
+    await page.click('article .danger');
+    await settle(400);
+  }
+  await page.keyboard.press('Escape');
+  await settle(300);
+  await page.reload();
+  await page.waitForSelector('.four .row');
+  await settle(900);
+  check('without any video, the start screen still has the own background', (await kept()).length === 0 && orange(await colour('.result .screen canvas')), `${(await kept()).length} videos, ${(await colour('.result .screen canvas')).join(' ')}`);
+  await page.click('.make');
+  await made();
+  check('and the next video, too', orange(await colour('.stage .screen canvas')) && (await kept())[0].back?.blob === project.back.blob);
 
   // A click on the picture
   await rest();
@@ -117,7 +141,8 @@ try {
     const [least, most] = [Math.min(...blue), Math.max(...blue)];
     return { width: picture.naturalWidth, apart: most - least, edge: blue.filter((value) => value > least + 8 && value < most - 8).length };
   });
-  check('the cover of the finished video is as sharp as the own picture', cover.width === 1080 && cover.apart > 40 && cover.edge <= 4, `${cover.edge} pixels between the colours, ${cover.width} wide`);
+  // It has the size of the video. JPEG keeps colours for two pixels at a time, so an edge is a little wider than in the picture.
+  check('the cover of the finished video is as sharp as the own picture', cover.width === 720 && cover.apart > 40 && cover.edge <= 6, `${cover.edge} pixels between the colours, ${cover.width} wide`);
   await shot('look-3-cover');
 } catch (error) {
   check('the way was walked to its end', false, error.message);

@@ -4,7 +4,7 @@ import { keepPeaks } from './peaks';
 import { loadPrefs } from './prefs';
 import { SoundError } from './sound/error';
 import { fetchRecitation, LOADING } from './sound/recite';
-import { putBlob, saveProject } from './store';
+import { getBlob, putBlob, saveProject } from './store';
 import type { Clip, Project, Recitation, Reciter } from './types';
 
 export interface Choice {
@@ -20,6 +20,8 @@ export interface Choice {
 export interface Before {
   project: Project;
   sound: File;
+  /** True when it was deleted in the meantime, so nothing leads back to it. */
+  gone?: boolean;
 }
 
 /** What the person is waiting for. `done` is 0 to 1 and counts for the whole wait. */
@@ -74,9 +76,11 @@ export function soundOf(voice: Reciter | File, length: number, blob: string): Pr
 export async function makeProject(choice: Choice, onstep: (step: Step) => void, signal: AbortSignal, before: Before | null = null): Promise<Project> {
   const [text, { blob, length, peaks, timings, unsure }] = await Promise.all([loadText(choice.surah), loadVoice(choice, onstep, signal, before)]);
   const old = before?.project;
-  const { look, format, arabic, tafsir, shift, showTafsir, showNumbers, font } = old ?? loadPrefs();
+  const prefs = loadPrefs();
+  const { look, format, arabic, tafsir, shift, showTafsir, showNumbers, font, back } = old ?? prefs;
   const same = old?.surah === choice.surah ? old : null;
   const made = doubt(same ? retime(same.clips, text, timings, format, peaks) : makeClips(text, timings, format, peaks), unsure);
+  const picture = back && (await getBlob(back.blob).catch(() => undefined)); // the video begins without one that is not on the device any more
   const id = crypto.randomUUID();
   const project: Project = {
     v: 1,
@@ -95,9 +99,10 @@ export async function makeProject(choice: Choice, onstep: (step: Step) => void, 
     shift: shift ?? null,
     showTafsir,
     showNumbers,
+    names: old?.names ?? prefs.names, // an old video says nothing about them, so it does not decide
     font: font ?? null,
     format,
-    back: old?.back ?? null
+    back: picture ? back : null
   };
   signal.throwIfAborted();
   await putBlob(project.sound.blob, blob);

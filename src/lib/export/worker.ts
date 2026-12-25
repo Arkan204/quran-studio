@@ -2,12 +2,12 @@
 
 import { EncodedAudioPacketSource, EncodedVideoPacketSource, Output } from 'mediabunny';
 import { addFont, loadVideoFonts } from '../render/fonts.ts';
-import { fadeAt, type FrameStyle, type FrameText } from '../render/frame.ts';
+import { fadeAt, namesAt, type FrameStyle, type FrameText } from '../render/frame.ts';
 import { openImage, playVideo } from './back.ts';
 import { ExportError, toExportError, type ExportProblem } from './error.ts';
 import { openVideoFile } from './file.ts';
 import { Pace } from './pace.ts';
-import { encodePictures, type View } from './picture.ts';
+import { encodePictures, type Shot, type View } from './picture.ts';
 import { framesIn, planParts, type Loop } from './plan.ts';
 import { findEncoder, KEY_EVERY, RATE, type Picture } from './settings.ts';
 import { encodeSound } from './sound.ts';
@@ -65,7 +65,7 @@ async function makeVideo(order: Order): Promise<Blob> {
 
   const frames = framesIn(order.length, fps);
   const samples = (frames * RATE) / fps;
-  const shots = planShots(order.screens, frames, fps);
+  const shots = planShots(order, frames);
   const moving = back?.kind === 'video';
   const parts = moving || careful ? [{ from: 0, count: frames, times: 1 }] : planParts(frames, shots.sameAsBefore, loopFor(fps, back !== null));
   const total = parts.reduce((sum, part) => sum + part.count, 0);
@@ -110,10 +110,11 @@ async function makeVideo(order: Order): Promise<Blob> {
   return file.finish();
 }
 
-/** Which screen every frame shows and how visible its text is, found in one pass over the whole video. */
-function planShots(screens: Screen[], frames: number, fps: number) {
+/** Which screen every frame shows and how visible its text and the names are, found in one pass over the whole video. */
+function planShots({ screens, style, picture: { fps } }: Order, frames: number) {
   const screen = new Int32Array(frames).fill(-1);
   const alpha = new Float64Array(frames);
+  const shown = Float64Array.from({ length: frames }, (_, frame) => (style.names ? namesAt(screens, frame / fps) : 0));
   screens.forEach((one, k) => {
     for (let frame = Math.max(0, Math.ceil(one.start * fps)); frame < Math.min(frames, one.end * fps); frame++) {
       const visible = fadeAt(one, frame / fps);
@@ -122,8 +123,8 @@ function planShots(screens: Screen[], frames: number, fps: number) {
     }
   });
   return {
-    at: (frame: number): Pick<View, 'text' | 'alpha'> => ({ text: screens[screen[frame] ?? -1]?.text ?? null, alpha: alpha[frame] ?? 0 }),
-    sameAsBefore: (frame: number): boolean => screen[frame] === screen[frame - 1] && alpha[frame] === alpha[frame - 1]
+    at: (frame: number): Shot => ({ text: screens[screen[frame] ?? -1]?.text ?? null, alpha: alpha[frame] ?? 0, shown: shown[frame] ?? 0 }),
+    sameAsBefore: (frame: number): boolean => screen[frame] === screen[frame - 1] && alpha[frame] === alpha[frame - 1] && shown[frame] === shown[frame - 1]
   };
 }
 
@@ -131,7 +132,7 @@ function planShots(screens: Screen[], frames: number, fps: number) {
 const loopFor = (fps: number, photo: boolean): Loop => (photo ? { least: 2 * fps, most: 5 * fps } : { least: fps / 2, most: 2 * fps });
 
 /** What every frame shows, together with the person's own picture or video. Frames of a video must be asked for in order. */
-async function openViews({ picture, style, back }: Order, frames: number, at: (frame: number) => Pick<View, 'text' | 'alpha'>): Promise<(frame: number) => View | Promise<View>> {
+async function openViews({ picture, style, back }: Order, frames: number, at: (frame: number) => Shot): Promise<(frame: number) => View | Promise<View>> {
   if (!back) return (frame) => ({ ...at(frame), moved: false });
   if (back.kind === 'image') {
     const image = await openImage(back.blob, picture, style);

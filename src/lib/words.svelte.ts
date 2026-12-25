@@ -1,10 +1,12 @@
 import { NAME } from './name';
+import type { Project, Surah } from './types';
 
 export type Lang = 'ckb' | 'en';
 
 const ckb = {
   app: 'ستۆدیۆی قورئان',
   other: 'English',
+  comma: '،',
   videos: 'ڤیدیۆکانی پێشوو',
   noVideos: 'هێشتا هیچ ڤیدیۆیەکت دروست نەکردووە.',
   noVideosHint: 'سوورەتێک، ئایەتەکان و قورئانخوێنێک هەڵبژێرە و دەست پێ بکە.',
@@ -12,6 +14,7 @@ const ckb = {
   remove: 'بیسڕەوە',
   removeAsk: (name: string) => `دەتەوێت «${name}» بسڕیتەوە؟`,
   removeHint: 'دەنگەکەی و گۆڕانکارییەکانت لەم ئامێرە دەسڕدرێنەوە و ناتوانیت بیانگەڕێنیتەوە.',
+  forgets: 'لە ئایفۆن، ئەگەر حەوت ڕۆژ ستۆدیۆکە نەکەیتەوە، لەوانەیە Safari ئەم لیستە بسڕێتەوە. ڤیدیۆی تەواوبوو لە مۆبایلەکەتدا هەڵبگرە.',
   duplicate: 'کۆپی بکە',
   close: 'دایبخە',
   cancel: 'پەشیمان بوومەوە',
@@ -37,7 +40,10 @@ const ckb = {
   soundsFrom: 'دەنگەکان و کاتی وشەکان لە MP3Quran.net وەرگیراون. کاتەکان کۆمپیوتەر دۆزیونیەتەوە، بۆیە دەکرێت هەندێکیان هەڵە بن.',
   meaningsFrom: 'تەفسیرەکان:',
   licences: 'مۆڵەتەکان',
-  report: 'هەڵەیەکت دۆزییەوە؟ پێمان بڵێ',
+  report: 'هەڵەیەکت دۆزییەوە؟',
+  mistakeIn: (where: string) => `هەڵە لە ${where}`,
+  saysNow: 'ئێستا وا نووسراوە:',
+  shouldSay: 'دەبێت وا بێت:',
   ownFound: (what: string) => `لە دەنگەکەتدا ${what} دۆزرایەوە.`,
   ownUse: 'ئەمانە دابنێ',
   ownUnknown: 'نەمانتوانی ئایەتەکانی ناو دەنگەکەت بناسینەوە. خۆت هەڵیانبژێرە؛ کاتەکان نزیکەیین.',
@@ -47,6 +53,10 @@ const ckb = {
   make: 'ڤیدیۆکە دروست بکە',
   makeNew: 'ڤیدیۆیەکی نوێ دروست بکە',
   backToVideo: 'بگەڕێرەوە بۆ ڤیدیۆکەت',
+  inside: (browser: string) => `لەم ئەپەوە ڤیدیۆکە دانابەزێت. لە ${browser} بیکەرەوە.`,
+  link: 'لینک',
+  copyLink: 'لینکەکە کۆپی بکە',
+  copied: 'کۆپی کرا',
   loadingSound: 'دەنگەکە دادەبەزێت',
   hearingOwn: 'گوێ لە دەنگەکەت دەگرین',
   readingSound: 'کاتی ئایەتەکان ڕێک دەخرێت',
@@ -106,8 +116,11 @@ const ckb = {
   dropPlaces: 'هەموویان وەک یەک لێ بکە',
   covered: 'تیکتۆک و ئینستاگرام لێرەدا دوگمە و نووسین دادەنێن.',
   numbers: 'ژمارەی ئایەت',
+  names: 'ناوی سوورەت و قورئانخوێن',
   shape: 'شێوەی ڤیدیۆ',
   tall: 'تیکتۆک',
+  reels: 'ڕیلز',
+  tallFor: 'تیکتۆک، ڕیلز و شۆرتس',
   square: 'پۆست',
   wide: 'یوتیوب',
   soundNow: 'دەنگی ئەم ڤیدیۆیە',
@@ -152,7 +165,10 @@ const ckb = {
   moved: 'چوو بۆ بەشی دواتر',
   parted: 'دابەش کرا',
   tooLong: 'ئەم دەقە بۆ یەک شاشە زۆرە. دابەشی بکە یان کورتی بکەرەوە.',
-  tooQuick: 'ئەم تەفسیرە زۆر خێرا تێدەپەڕێت و ناخوێندرێتەوە. کورتی بکەرەوە یان لەگەڵ بەشی دواتر یەکیان بخە.',
+  tooQuick: 'ئەم تەفسیرە زۆر خێرا تێدەپەڕێت و ناخوێندرێتەوە.',
+  cureNext: 'لەگەڵ بەشی دواتر یەکیان بخە',
+  cureBefore: 'لەگەڵ بەشی پێشوو یەکیان بخە',
+  noCure: 'لە «تەفسیری تەواو» بەشێکی کورتتر هەڵبژێرە.',
   part: (ayah: string, part: string) => `ئایەتی ${ayah}، بەشی ${part}`,
   ayahs: (first: string, last: string) => `ئایەتی ${first} تا ${last}`,
   opening: 'بسم الله',
@@ -217,11 +233,19 @@ const ckb = {
   left: (time: string) => `${time} ماوە`,
   keepOpen: 'ئەم پەڕەیە دامەخە تا تەواو دەبێت.',
   ready: 'ڤیدیۆکەت ئامادەیە',
-  coverHint: 'کە بڵاوی دەکەیتەوە، کەڤەرێک هەڵبژێرە ئایەتەکەی تێدا بێت، چونکە سەرەتای ڤیدیۆکە بێ دەقە.',
+  coverHint: 'سەرەتای ڤیدیۆکە بێ دەقە. ئەم وێنەیە بکە بە کەڤەر.',
+  cover: 'کەڤەر',
+  saveCover: 'کەڤەرەکە دابەزێنە',
   again: 'دیسان دایبەزێنە',
   share: 'بینێرە',
+  downloadIt: 'دایبەزێنە',
+  saveOrShare: 'هەڵیبگرە یان بینێرە',
+  saveVideo: 'لە لیستەکەدا Save Video هەڵبژێرە، ئینجا دەچێتە ناو وێنەکانت.',
+  tooLarge: 'ئەم ڤیدیۆیە گەورەیە، لێرەوە نانێردرێت. لە گەلەری یان Downloads ـی مۆبایلەکەتدایە.',
+  notShared: 'لێرەوە نانێردرێت، بەڵام ڤیدیۆکە دابەزیوە.',
   unchecked: (n: string) => `هێشتا سەیری ${n} بەش نەکراوە.`,
   rushed: (n: string) => `تەفسیری ${n} بەش زۆر خێرا تێدەپەڕێت و ناخوێندرێتەوە.`,
+  joinThem: 'یەکیان بخە',
   lookAtThem: 'پیشانم بدە',
 
   errOffline: 'ئینتەرنێت نییە یان زۆر لاوازە. پەیوەندییەکەت تاقی بکەرەوە و دووبارە هەوڵ بدەرەوە.',
@@ -234,6 +258,7 @@ const ckb = {
   errSpace: 'جێگا لەم ئامێرەدا نەماوە. ڤیدیۆیەکی کۆن بسڕەوە و دووبارە هەوڵ بدەرەوە.',
   errExport: 'ڤیدیۆکە تەواو نەبوو. دووبارە هەوڵ بدەرەوە.',
   errNoExport: 'ئەم براوسەرە ناتوانێت ڤیدیۆ دروست بکات. نوێترین Chrome یان Edge بەکار بهێنە.',
+  errQuality: 'ئەم ئامێرە ناتوانێت بەم کوالێتییە ڤیدیۆ دروست بکات. کوالێتییەکی بچووکتر یان ٣٠ وێنە هەڵبژێرە.',
   errBack: 'ئەم وێنە یان ڤیدیۆیە ناکرێتەوە. یەکێکی تر تاقی بکەرەوە.',
   errCodec: 'ئەم براوسەرە ناتوانێت ئەم ڤیدیۆیە پیشان بدات. زۆربەی کات هۆکارەکەی ئەوەیە کە ڤیدیۆکە بە جۆری HEVC (H.265) تۆمار کراوە. ڤیدیۆیەکی MP4 بە جۆری H.264 هەڵبژێرە.',
   errFont: 'ئەم فایلە فۆنت نییە. فایلێکی TTF یان OTF هەڵبژێرە. ئەگەر فۆنتەکەت لەناو فایلێکی ZIP دایە، سەرەتا بیکەرەوە.',
@@ -256,6 +281,7 @@ export type Words = typeof ckb;
 const en: Words = {
   app: 'Quran Studio',
   other: 'کوردی',
+  comma: ',',
   videos: 'Earlier videos',
   noVideos: 'You have not made a video yet.',
   noVideosHint: 'Choose a surah, the verses and a reciter to begin.',
@@ -263,6 +289,7 @@ const en: Words = {
   remove: 'Delete',
   removeAsk: (name) => `Delete “${name}”?`,
   removeHint: 'Its sound and your changes are deleted from this device too. This cannot be undone.',
+  forgets: 'On an iPhone, Safari may delete this list when you have not opened the studio for seven days. Keep finished videos on your phone.',
   duplicate: 'Make a copy',
   close: 'Close',
   cancel: 'Cancel',
@@ -288,7 +315,10 @@ const en: Words = {
   soundsFrom: 'Recitations and the times of their words: MP3Quran.net. A computer found the times, so some can be wrong.',
   meaningsFrom: 'Meanings:',
   licences: 'Licences',
-  report: 'Found a mistake? Tell us',
+  report: 'Found a mistake?',
+  mistakeIn: (where) => `Mistake in ${where}`,
+  saysNow: 'It says now:',
+  shouldSay: 'It should say:',
   ownFound: (what) => `Found in your sound: ${what}.`,
   ownUse: 'Use these',
   ownUnknown: 'The verses in your sound were not recognised. Choose them yourself; their times will be a guess.',
@@ -298,6 +328,10 @@ const en: Words = {
   make: 'Make the video',
   makeNew: 'Make a new video',
   backToVideo: 'Back to your video',
+  inside: (browser) => `Videos cannot be saved from inside this app. Open it in ${browser}.`,
+  link: 'Link',
+  copyLink: 'Copy the link',
+  copied: 'Copied',
   loadingSound: 'Getting the recitation',
   hearingOwn: 'Listening to your sound',
   readingSound: 'Timing the verses',
@@ -357,8 +391,11 @@ const en: Words = {
   dropPlaces: 'Make all parts the same',
   covered: 'TikTok and Instagram show buttons and text here.',
   numbers: 'Verse numbers',
+  names: 'Surah and reciter',
   shape: 'Video shape',
   tall: 'TikTok',
+  reels: 'Reels',
+  tallFor: 'TikTok, Reels and Shorts',
   square: 'Post',
   wide: 'YouTube',
   soundNow: 'Sound of this video',
@@ -403,7 +440,10 @@ const en: Words = {
   moved: 'Moved to the next part',
   parted: 'Split',
   tooLong: 'This text is too long for one screen. Split it or make it shorter.',
-  tooQuick: 'This text is gone before anybody can read it. Make it shorter, or join it with the next part.',
+  tooQuick: 'This meaning is gone before anybody can read it.',
+  cureNext: 'Join with the next part',
+  cureBefore: 'Join with the part before',
+  noCure: 'Choose a shorter piece from “Full meaning”.',
   part: (ayah, part) => `Verse ${ayah}, part ${part}`,
   ayahs: (first, last) => `Verses ${first} to ${last}`,
   opening: 'Basmala',
@@ -468,11 +508,19 @@ const en: Words = {
   left: (time) => `${time} left`,
   keepOpen: 'Keep this page open until it is finished.',
   ready: 'Your video is ready',
-  coverHint: 'When you post it, choose a cover that shows the verse, because the video begins without text.',
+  coverHint: 'The video begins without text. Use this picture as its cover.',
+  cover: 'cover',
+  saveCover: 'Save the cover',
   again: 'Download again',
   share: 'Share',
+  downloadIt: 'Download',
+  saveOrShare: 'Save or share',
+  saveVideo: 'Choose Save Video in the list, then it goes into your Photos.',
+  tooLarge: 'This video is too large to share from here. It is in your gallery or downloads.',
+  notShared: 'It cannot be shared from here, but the video has been downloaded.',
   unchecked: (n) => `Parts not checked yet: ${n}`,
   rushed: (n) => `Meanings gone before they can be read: ${n}`,
+  joinThem: 'Join them',
   lookAtThem: 'Show me',
 
   errOffline: 'There is no internet, or it is very weak. Check your connection and try again.',
@@ -485,6 +533,7 @@ const en: Words = {
   errSpace: 'There is no free space left on this device. Delete an earlier video and try again.',
   errExport: 'The video was not finished. Try again.',
   errNoExport: 'This browser cannot make videos. Use the newest Chrome or Edge.',
+  errQuality: 'This device cannot make a video in this quality. Choose a smaller one, or 30 pictures.',
   errBack: 'This picture or video cannot be opened. Try another one.',
   errCodec: 'This browser cannot show this video. The usual cause is the HEVC (H.265) format. Choose an MP4 in H.264.',
   errFont: 'This file is not a font. Choose a TTF or OTF file. If your font is in a ZIP file, unpack it first.',
@@ -518,6 +567,21 @@ function stored(): Lang {
   }
 }
 
+function numberIn(lang: Lang, value: number | string): string {
+  const text = String(value);
+  // The Kurdish fonts have ٫ only as a speck that nobody sees, and people here write a comma anyway.
+  return lang === 'en' ? text : text.replace(/\d/g, (d) => EASTERN[+d]!).replace('.', ',');
+}
+
+/** What a video is about: "سوورەتی الضحى" for a whole surah, "سوورەتی البقرة، ئایەتی ٢٥٥" or "سوورەتی النازعات، ١ تا ٥". */
+export function titleOf(surah: Pick<Surah, 'name' | 'latin' | 'ayahs'>, { first, last }: Pick<Project, 'first' | 'last'>, lang: Lang): string {
+  const t = lang === 'en' ? en : ckb;
+  const name = t.surahOf(lang === 'en' ? surah.latin : surah.name);
+  if (first === 1 && last === surah.ayahs) return name;
+  const [from, to] = [numberIn(lang, first), numberIn(lang, last)];
+  return `${name}${t.comma} ${first === last ? t.ayahN(from) : `${from} ${t.to} ${to}`}`;
+}
+
 /** Around a name, so its letters cannot change the order of what stands next to it (Unicode FSI and PDI). */
 const [APART, CLOSE] = [String.fromCharCode(0x2068), String.fromCharCode(0x2069)];
 
@@ -548,14 +612,12 @@ class Language {
 
   /** Several names in one line. Each one is kept apart, so a file name in other letters cannot turn the order around. */
   join(...parts: string[]): string {
-    return parts.filter(Boolean).map((part) => APART + part + CLOSE).join(this.lang === 'en' ? ', ' : '، ');
+    return parts.filter(Boolean).map((part) => APART + part + CLOSE).join(`${this.t.comma} `);
   }
 
   /** Numbers in the digits of the chosen language. */
   num(value: number | string): string {
-    const text = String(value);
-    // The Kurdish fonts have ٫ only as a speck that nobody sees, and people here write a comma anyway.
-    return this.lang === 'en' ? text : text.replace(/\d/g, (d) => EASTERN[+d]!).replace('.', ',');
+    return numberIn(this.lang, value);
   }
 
   /** 1:05, and 1:02:09 above an hour. */

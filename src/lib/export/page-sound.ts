@@ -29,6 +29,6 @@ export function serveSound(sound: Blob, length: number, worker: MessagePort): vo
 const send = (worker: MessagePort, piece: Piece, move: Transferable[] = []): void => worker.postMessage(piece, move);
 
 async function decode(sound: Blob, length: number): Promise<AudioBuffer> {
-  if (length > LONGEST) throw new ExportError('unsupported');
+  if (length > LONGEST) throw new ExportError('long-sound');
   return new OfflineAudioContext(2, 1, RATE).decodeAudioData(await sound.arrayBuffer());
 }

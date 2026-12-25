@@ -1,8 +1,9 @@
 import { arabicOf, lettersIn } from '../edit';
 import type { Background, Clip, Format, Look, Project, Shift, Shifts, Sizes, SurahText } from '../types.ts';
-import { ARABIC_FONT, drawable, needFonts, newPen, type Face } from './fonts.ts';
-import { layOut, piecesOf, roomFor, SIZE, wantedSizes, type Block, type Page, type Row } from './layout.ts';
+import { ARABIC_FONT, drawable, namingFont, needFonts, newPen, type Face } from './fonts.ts';
+import { layOut, piecesOf, ROOM, roomFor, SIZE, wantedSizes, type Block, type Page, type Row } from './layout.ts';
 import { lookOf } from './looks.ts';
+import { nameLine, STRENGTH, topBelow } from './names.ts';
 import { added, settled, spotOf, type Ink, type Spots } from './place.ts';
 import { Recent } from './recent.ts';
 
@@ -31,6 +32,8 @@ export interface FrameStyle {
   shift?: Shifts;
   /** The font of the meaning. */
   face: Face;
+  /** The surah, and the reciter when he has a name, in lines at the top of the whole video. */
+  names?: readonly string[];
   /** How dark the person's own picture or video gets, 0 to 1. */
   dim: number;
   /** Which part of it is seen when it has another shape: 0 its left or upper end, 0.5 the middle, 1 the other end. */
@@ -49,6 +52,11 @@ interface Box {
 /** The text of a screen, drawn once and then copied into every frame. */
 interface Layer extends Box {
   canvas: OffscreenCanvas;
+}
+
+/** One text on a layer: its lines, its font and its colour. */
+interface Piece extends Block, Ink, Pick<Face, 'family' | 'zoom'> {
+  color: string;
 }
 
 /**
@@ -85,10 +93,7 @@ const REACH: Ink = { side: 1, up: 1.3, down: 0.7 };
 const SOFT = 0.1;
 
 /** The lines of a screen at their usual places, and how far the ink of the meaning goes beyond them, as in REACH. */
-interface Sheet extends Page {
-  side: number;
-  up: number;
-  down: number;
+interface Sheet extends Page, Ink {
   spots: Spots;
 }
 
@@ -99,14 +104,17 @@ const AWAY = 5000;
 const MOST_PIXELS = 2160 * 3840;
 
 const sheets = new Recent<Sheet>(200);
-const layers = new Recent<Layer | null>(MOST_PIXELS, (layer) => (layer ? layer.width * layer.height : 1));
+const pixelsOf = (layer: Layer | null): number => (layer ? layer.width * layer.height : 1);
+const layers = new Recent<Layer | null>(MOST_PIXELS, pixelsOf);
+/** The names are on every frame together with a text, and in one store with it they would throw each other out in a large video. */
+const nameTags = new Recent<Layer | null>(MOST_PIXELS / 2, pixelsOf);
 
 // What to draw
 
-/** `face`: the font of the project, see `faceOf` in fonts.svelte.ts. */
-export function styleOf(project: Pick<Project, 'look' | 'format' | 'arabic' | 'tafsir' | 'shift'> & { back?: Background | null }, face: Face): FrameStyle {
+/** `face`: the font of the project, see `faceOf` in fonts.svelte.ts. `names`: see `namesOf` in names.ts. */
+export function styleOf(project: Pick<Project, 'look' | 'format' | 'arabic' | 'tafsir' | 'shift'> & { back?: Background | null }, face: Face, names?: string[]): FrameStyle {
   const { look, format, arabic, tafsir, shift, back } = project;
-  return { format, look: lookOf(look), arabic, tafsir, shift: shift ?? undefined, face, dim: back?.dim ?? 0, place: back?.place ?? 0.5 };
+  return { format, look: lookOf(look), arabic, tafsir, shift: shift ?? undefined, face, names, dim: back?.dim ?? 0, place: back?.place ?? 0.5 };
 }
 
 export function textOf(project: Pick<Project, 'showTafsir' | 'showNumbers'>, clip: Clip, text: SurahText): FrameText {
@@ -126,6 +134,9 @@ export function fadeAt({ start, end }: Pick<Clip, 'start' | 'end'>, t: number): 
   if (scale <= 0) return 0;
   return Math.max(0, Math.min(1, (t - start) / (COMES * scale), (end - t) / (GOES * scale)));
 }
+
+/** The same for the names. They come with the first text and go with the last one, and stand still in between. */
+export const namesAt = (clips: readonly Pick<Clip, 'start' | 'end'>[], t: number): number => fadeAt({ start: clips[0]?.start ?? 0, end: clips.at(-1)?.end ?? 0 }, t);
 
 /** False when the text only fits in letters that are too small to read, so the clip should be split. */
 export const fits = (text: FrameText, style: FrameStyle): boolean => sheetOf(text, style).readable;
@@ -149,9 +160,10 @@ const arabicDigits = (n: number): string => String(n).replace(/\d/g, (digit) => 
 
 /**
  * Draws one whole frame on a canvas of any size. `back` is the person's own picture or video; without it, and where one can
- * see through it, the look's colours are the background. The preview and the video both come from here.
+ * see through it, the look's colours are the background. `shown` is how visible the names at the top are. The preview and the
+ * video both come from here.
  */
-export function drawFrame(ctx: Pen, width: number, height: number, text: FrameText | null, style: FrameStyle, alpha: number, back?: CanvasImageSource): void {
+export function drawFrame(ctx: Pen, width: number, height: number, text: FrameText | null, style: FrameStyle, alpha: number, back?: CanvasImageSource, shown = alpha): void {
   needFonts();
   ctx.save();
   drawLook(ctx, width, height, style.look);
@@ -161,6 +173,14 @@ export function drawFrame(ctx: Pen, width: number, height: number, text: FrameTe
     ctx.globalAlpha = Math.min(1, alpha);
     ctx.drawImage(layer.canvas, layer.x, layer.y);
   }
+  const names = shown > 0 ? nameLayers(style, width, height, onPicture) : [];
+  const strength = [STRENGTH[0], (!onPicture && style.look.reciter) || STRENGTH[1]];
+  names.forEach((name, k) => {
+    if (!name) return;
+    // Weak letters would show where they touch each other, so it is the finished layer that gets weaker.
+    ctx.globalAlpha = Math.min(1, shown) * strength[k]!;
+    ctx.drawImage(name.canvas, name.x, name.y);
+  });
   ctx.restore();
 }
 
@@ -168,6 +188,9 @@ export function drawFrame(ctx: Pen, width: number, height: number, text: FrameTe
 export function textBox(text: FrameText, style: FrameStyle, width: number, height: number, onPicture: boolean): Box | null {
   return layerOf(text, style, width, height, onPicture);
 }
+
+/** The same for the names. They only change when they come and go. */
+export const nameBoxes = (style: FrameStyle, width: number, height: number, onPicture: boolean): Box[] => nameLayers(style, width, height, onPicture).filter((layer) => layer !== null);
 
 function drawLook(ctx: Pen, width: number, height: number, { back }: Look): void {
   if (typeof back === 'string') ctx.fillStyle = back;
@@ -218,14 +241,35 @@ function sizeOf(picture: CanvasImageSource): [width: number, height: number] {
 function layerOf(text: FrameText, style: FrameStyle, width: number, height: number, onPicture: boolean): Layer | null {
   const ink = onPicture ? ON_PICTURE : style.look;
   const key = [sheetKey(text, style), JSON.stringify(added(style.shift, text.shift)), width, height, onPicture, ink.arabic, ink.tafsir].join('\n');
-  return layers.get(key, () => drawLayer(movedSheet(text, style), style, width, height, ink, onPicture));
+  return layers.get(key, () => {
+    const { arabic, tafsir, side, up, down } = movedSheet(text, style);
+    const pieces = [
+      { ...REACH, ...arabic, family: ARABIC_FONT, zoom: 1, color: ink.arabic },
+      { side, up, down, ...tafsir, ...style.face, color: ink.tafsir }
+    ];
+    return drawLayer(pieces, style.format, width, height, onPicture);
+  });
 }
 
-function drawLayer(page: Sheet, { format, face }: FrameStyle, width: number, height: number, ink: { arabic: string; tafsir: string }, onPicture: boolean): Layer | null {
+/** The names at the top, each on a layer of its own. */
+function nameLayers({ names = [], format, face, look }: FrameStyle, width: number, height: number, onPicture: boolean): (Layer | null)[] {
+  return names.slice(0, STRENGTH.length).map((name, k) => {
+    const color = (onPicture ? ON_PICTURE : look).tafsir;
+    const key = ['name', k, name, format, face.family, width, height, onPicture, color].join('\n');
+    return nameTags.get(key, () => {
+      const family = namingFont(face);
+      const row = rowOf(piecesOf(name), family, face.zoom);
+      const line = nameLine(format, k as 0 | 1, row, face);
+      return drawLayer([{ ...line, ...reachOf(row), family, zoom: face.zoom, color }], format, width, height, onPicture);
+    });
+  });
+}
+
+function drawLayer(pieces: Piece[], format: Format, width: number, height: number, onPicture: boolean): Layer | null {
   const [baseWidth, baseHeight] = SIZE[format];
   const scale = width / baseWidth;
   const top = (height - baseHeight * scale) / 2;
-  const box = inkOf(page, onPicture);
+  const box = inkOf(pieces, onPicture);
   if (!box) return null;
 
   const x = Math.max(0, Math.floor(box.x * scale));
@@ -236,23 +280,19 @@ function drawLayer(page: Sheet, { format, face }: FrameStyle, width: number, hei
   if (layerWidth < 1 || layerHeight < 1) return null;
   const { canvas, pen } = newPen(layerWidth, layerHeight);
   pen.setTransform(scale, 0, 0, scale, -x, top - y);
-  const blocks = [
-    { ...page.arabic, family: ARABIC_FONT, zoom: 1, color: ink.arabic },
-    { ...page.tafsir, ...face, color: ink.tafsir }
-  ];
   for (const { blur, strength } of onPicture ? SHADOWS : []) {
     // Only the shadow is wanted: the letters themselves are drawn far outside, and the shadow is moved back.
     pen.shadowColor = `rgba(0, 0, 0, ${strength})`;
     pen.shadowOffsetX = AWAY * scale;
-    for (const block of blocks) {
-      pen.shadowBlur = blur * block.size * scale; // the canvas does not scale shadows
-      write(pen, block, -AWAY);
+    for (const piece of pieces) {
+      pen.shadowBlur = blur * piece.size * scale; // the canvas does not scale shadows
+      write(pen, piece, -AWAY);
     }
   }
   pen.shadowColor = 'transparent';
-  for (const block of blocks) {
-    pen.fillStyle = block.color;
-    write(pen, block);
+  for (const piece of pieces) {
+    pen.fillStyle = piece.color;
+    write(pen, piece);
   }
   return { canvas, x, y, width: layerWidth, height: layerHeight };
 }
@@ -263,9 +303,8 @@ function write(pen: Pen, { size, x, lines, family, zoom }: Block & Pick<Face, 'f
 }
 
 /** The part of the page that can hold ink, shadows included. Null when there is nothing to draw. */
-function inkOf({ arabic, tafsir, side, up, down }: Sheet, onPicture: boolean): Box | null {
-  const blocks = [{ ...REACH, ...arabic }, { side, up, down, ...tafsir }];
-  const lines = blocks.flatMap(({ lines, ...block }) => lines.map((line) => ({ ...line, ...block })));
+function inkOf(pieces: (Block & Ink)[], onPicture: boolean): Box | null {
+  const lines = pieces.flatMap(({ lines, ...piece }) => lines.map((line) => ({ ...line, ...piece })));
   if (lines.length === 0) return null;
   const shadow = onPicture ? SHADOW_REACH : 0;
   const ends = lines.map(({ x, size, width, side }) => ({ x, half: width / 2 + (side + shadow) * size }));
@@ -279,7 +318,7 @@ function inkOf({ arabic, tafsir, side, up, down }: Sheet, onPicture: boolean): B
 // Measuring
 
 const sheetKey = ({ arabic, tafsir, size }: FrameText, style: FrameStyle): string =>
-  [arabic.join('|'), tafsir, style.format, style.face.family, style.arabic, style.tafsir, size?.arabic ?? 1, size?.tafsir ?? 1].join('\n');
+  [arabic.join('|'), tafsir, style.format, style.names?.length, style.face.family, style.arabic, style.tafsir, size?.arabic ?? 1, size?.tafsir ?? 1].join('\n');
 
 /** The lines are found at the base size only, so they are the same in every size, and before anybody moves them, so a drag is quick. */
 function sheetOf(text: FrameText, style: FrameStyle): Sheet {
@@ -290,13 +329,13 @@ function sheetOf(text: FrameText, style: FrameStyle): Sheet {
     const wanted = wantedSizes(style.format, text.arabic.length, lettersIn(tafsir), style);
     const rows = tafsir ? tafsir.split('\n').map((line) => rowOf(piecesOf(line), face.family, face.zoom)) : [];
     const verse = rowOf(text.arabic, ARABIC_FONT);
-    const page = layOut(style.format, [verse], rows, wanted, text.size, face.line);
+    const above = topBelow(style.format, style.names?.length ?? 0);
+    const page = layOut(style.format, [verse], rows, wanted, text.size, face.line, Math.max(above, ROOM[style.format].top));
     for (const line of page.tafsir.lines) line.y += face.lower * page.tafsir.size;
     const ink = inkIn(rows);
     const [width, height] = SIZE[style.format];
-    const spots = { arabic: spotOf(page.arabic, inkIn([verse]), style.format), tafsir: spotOf(page.tafsir, ink, style.format), shape: width / height };
-    const reach = (way: keyof Ink): number => Math.max(REACH[way], ink[way] + SOFT);
-    return { ...page, side: reach('side'), up: reach('up'), down: reach('down'), spots };
+    const spots = { arabic: spotOf(page.arabic, inkIn([verse]), style.format, above), tafsir: spotOf(page.tafsir, ink, style.format, above), shape: width / height };
+    return { ...page, ...reachOf(ink), spots };
   });
 }
 
@@ -313,6 +352,9 @@ function movedSheet(text: FrameText, style: FrameStyle): Sheet {
   });
   return { ...sheet, arabic: moved(sheet.arabic, shift.arabic), tafsir: moved(sheet.tafsir, shift.tafsir) };
 }
+
+/** Room for words that go so far beyond their line. */
+const reachOf = (ink: Ink): Ink => ({ side: Math.max(REACH.side, ink.side + SOFT), up: Math.max(REACH.up, ink.up + SOFT), down: Math.max(REACH.down, ink.down + SOFT) });
 
 /** The farthest that any of these words goes beyond its line. */
 function inkIn(rows: readonly Ink[]): Ink {

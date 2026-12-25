@@ -1,8 +1,11 @@
 import { loadSurahs, loadText } from './data';
-import { approve, canSplit, clipAt, dropShifts, goesOn, isRushed, joinNext, moveEdge, passOn, retime, setShift, setSize, setText, splitAt, splitClip } from './edit';
+import { approve, canSplit, clipAt, cured, cureOf, dropShifts, goesOn, isRushed, joinNext, moveEdge, passOn, retime, setShift, setSize, setText, splitAt, splitClip } from './edit';
 import { doubt, loadVoice, soundOf, type Step } from './make';
+import { faceOf } from './fonts.svelte';
+import { namesOf } from './names';
 import { keepPeaks, peaksOf } from './peaks';
-import { savePrefs } from './prefs';
+import { loadPrefs, savePrefs } from './prefs';
+import { styleOf } from './render/frame';
 import { isUsual } from './render/place';
 import { fadeOut } from './sound/fade';
 import { quietest } from './sound/pauses';
@@ -12,7 +15,7 @@ import { listen, tell } from './tabs';
 import type { Background, Clip, Peaks, Project, Reciter, Shifts, Sizes, Surah, SurahText } from './types';
 
 /** With these, the next video begins as this one. */
-const STYLE = ['look', 'format', 'arabic', 'tafsir', 'shift', 'showTafsir', 'showNumbers', 'font'] as const;
+const STYLE = ['look', 'format', 'arabic', 'tafsir', 'shift', 'showTafsir', 'showNumbers', 'names', 'font', 'back'] as const;
 const SAVE_AFTER = 500;
 /** Seconds after which moving markers are put exactly on the sound again. */
 const STRETCH = 4;
@@ -54,6 +57,8 @@ export class Studio {
     return this.#jumps;
   }
 
+  /** How every picture of this video is drawn. */
+  readonly style = $derived.by(() => styleOf(this.project, faceOf(this.project.font), namesOf(this.project, this.surah)));
   readonly clips = $derived(this.project.clips);
   readonly index = $derived(Math.max(0, this.clips.findIndex((clip) => clip.id === this.selected)));
   readonly clip = $derived(this.clips[this.index] as Clip);
@@ -67,16 +72,23 @@ export class Studio {
   readonly guessed = $derived(this.clips.filter((clip) => clip.check.includes('time')).length > this.clips.length / 2);
   /** Clips whose meaning is gone before it can be read. */
   readonly rushed = $derived(new Set(this.project.showTafsir ? this.clips.filter(isRushed) : []));
+  /** How the chosen clip can be read when it is one of them. */
+  readonly cure = $derived.by(() => (this.rushed.has(this.clip) ? cureOf(this.clips, this.clip.id, this.text) : null));
+  /** True when at least one of them can be read after it is joined with a neighbour. */
+  readonly canCure = $derived.by(() => this.#cured !== this.clips);
   readonly canUndo = $derived.by(() => this.#past.length > 0);
   readonly canRedo = $derived.by(() => this.#next.length > 0);
 
   #jumps = $state(0);
+  readonly #cured = $derived.by(() => cured(this.clips, this.text));
   /** The clip that `nextCheck` went to. Whoever says there that it is right wants to see the next one. */
   #asked = '';
   #past = $state.raw<Project[]>([]);
   #next = $state.raw<Project[]>([]);
   #group = '';
   #changed = 0;
+  /** Whether the next video was going to have the names, before somebody switched them on in this one. */
+  #names: boolean | undefined;
   #timer = 0;
   #frame = 0;
   #until: number | null = null;
@@ -223,14 +235,19 @@ export class Studio {
 
   /** Another look. The next video starts with the look that was used last. Choosing what is chosen already is no step to undo. */
   restyle(patch: Partial<Project>, group = ''): void {
-    const now = Object.keys(patch).map((key) => this.project[key as keyof Project] ?? null);
+    const old = this.project;
+    const now = Object.keys(patch).map((key) => old[key as keyof Project] ?? null);
     if (JSON.stringify(now) !== JSON.stringify(Object.values(patch))) this.change(patch, group);
-    this.#keepStyle();
+    this.#keepStyle(old);
   }
 
-  #keepStyle(): void {
-    const { look, format, arabic, tafsir, shift, showTafsir, showNumbers, font } = this.project;
-    savePrefs({ look, format, arabic, tafsir, shift: shift ?? null, showTafsir, showNumbers, font: font ?? null });
+  #keepStyle(old: Project): void {
+    const { look, format, arabic, tafsir, shift, showTafsir, showNumbers, names, font, back } = this.project;
+    // A video from before the names says nothing about them. When somebody tries them there and takes that back, the next video
+    // must be as it was going to be.
+    if (names !== undefined && old.names === undefined) this.#names = loadPrefs().names;
+    const next = names ?? (old.names === undefined ? undefined : this.#names);
+    savePrefs({ look, format, arabic, tafsir, shift: shift ?? null, showTafsir, showNumbers, ...(next !== undefined && { names: next }), font: font ?? null, back });
   }
 
   undo(): void {
@@ -247,7 +264,7 @@ export class Studio {
     const old = this.project;
     keep(from.slice(0, -1), [...to, old]);
     this.#show(project);
-    if (STYLE.some((name) => old[name] !== project[name])) this.#keepStyle(); // what somebody has taken back must not return in the next video
+    if (STYLE.some((name) => old[name] !== project[name])) this.#keepStyle(old); // what somebody has taken back must not return in the next video
     this.#saveSoon();
   }
 
@@ -289,6 +306,24 @@ export class Studio {
     // The same words twice in a row become one clip, and it has the id of the first.
     this.selected = clips.some((clip) => clip.id === id) ? id : (clips[clipAt(clips, start)]?.id ?? '');
     this.#light([this.selected]);
+  }
+
+  /** Puts the chosen clip on one screen with the neighbour that makes its meaning readable. */
+  joinCure(): void {
+    if (this.cure) this.#joined(this.cure.clips);
+  }
+
+  /** The same for all clips at once. */
+  cureAll(): void {
+    if (this.canCure) this.#joined(this.#cured);
+  }
+
+  #joined(clips: Clip[]): void {
+    const old = new Set(this.clips);
+    const { start, end } = this.clip;
+    this.change({ clips });
+    this.selected = clips[clipAt(clips, (start + end) / 2)]?.id ?? '';
+    this.#light(clips.filter((clip) => !old.has(clip)).map(({ id }) => id));
   }
 
   /** `snap`: how far, in seconds, the edge may jump to a quiet place in the sound. */
@@ -340,12 +375,21 @@ export class Studio {
     return true;
   }
 
-  /** To the next clip that nobody has looked at, and after the last one to the first. */
+  /** To the next clip that nobody has looked at. */
   nextCheck(): void {
-    const next = this.unchecked.find((clip) => this.clips.indexOf(clip) > this.index) ?? this.unchecked[0];
-    if (!next) return;
-    this.goTo(this.clips.indexOf(next));
-    this.#asked = next.id;
+    this.#asked = this.#goToNext(this.unchecked)?.id ?? '';
+  }
+
+  /** To the next clip whose meaning is gone too quickly. */
+  nextRushed(): void {
+    this.#goToNext([...this.rushed]);
+  }
+
+  /** After the last one comes the first again. */
+  #goToNext(clips: Clip[]): Clip | undefined {
+    const next = clips.find((clip) => this.clips.indexOf(clip) > this.index) ?? clips[0];
+    if (next) this.goTo(this.clips.indexOf(next));
+    return next;
   }
 
   approve(what: 'time' | 'text'): void {

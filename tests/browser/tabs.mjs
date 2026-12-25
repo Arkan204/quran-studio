@@ -47,6 +47,8 @@ try {
   await settle(900);
   check('a video that was deleted in the other tab closes', (await first.$('.four')) !== null);
   check('and the person is told', (await first.$eval('[role=alert]', (node) => node.textContent)).includes('نەماوە'));
+  const offered = await first.$$eval('button', (all) => all.map((node) => node.textContent.trim()));
+  check('nothing leads back to it', offered.some((label) => label.startsWith('ڤیدیۆ')) && !offered.includes('بگەڕێرەوە بۆ ڤیدیۆکەت'));
   check('it is not saved again', (await second.$$('article')).length === 0);
   check('no errors on the page', problems.length === 0, problems.join(' | '));
 } catch (error) {

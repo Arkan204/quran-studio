@@ -5,6 +5,8 @@ import type { Background } from './types';
 const LARGEST = 3840;
 /** The long side of the copy that is kept for lists and tiles. */
 const SMALL = 480;
+/** Milliseconds to wait for another moment of a film. */
+const PATIENCE = 2000;
 
 async function picture(blob: Blob): Promise<ImageBitmap> {
   const whole = await createImageBitmap(blob);
@@ -106,14 +108,29 @@ export class Backdrop {
     this.clear();
     this.#key = key;
     if (!back) return;
+    void this.#showSmall(back);
     try {
       const blob = await getBlob(back.blob);
       if (!blob) throw new Error('The background is not on this device any more.');
       const source = back.kind === 'image' ? await picture(blob) : await this.#open(blob);
-      if (key === this.#key) this.source = source;
+      if (key === this.#key) this.#paint(source);
     } catch {
-      if (key === this.#key) this.broken = true;
+      if (key !== this.#key) return;
+      this.#paint(null);
+      this.broken = true;
     }
+  }
+
+  /** A large film takes a moment. Until it is there, its small copy stands for it. */
+  async #showSmall(back: Background): Promise<void> {
+    const small = await smallPicture(back).catch(() => null);
+    if (back.blob === this.#key && !this.source && !this.broken) this.#paint(small);
+    else small?.close();
+  }
+
+  #paint(source: CanvasImageSource | null): void {
+    if (this.source instanceof ImageBitmap) this.source.close();
+    this.source = source;
   }
 
   /** A video follows the sound; it starts again when it is shorter. */
@@ -133,12 +150,23 @@ export class Backdrop {
     if (video.paused) void video.play().catch(() => {});
   }
 
+  /** Brings a film to this second of the video, and waits for its picture. */
+  async goTo(time: number): Promise<void> {
+    const video = this.#video;
+    if (!video?.duration) return;
+    video.pause();
+    await new Promise((done) => {
+      video.addEventListener('seeked', done, { once: true });
+      setTimeout(done, PATIENCE);
+      video.currentTime = time % video.duration;
+    });
+  }
+
   clear(): void {
     this.#video?.pause();
     this.#video?.removeAttribute('src');
     this.#video = null;
-    if (this.source instanceof ImageBitmap) this.source.close();
-    this.source = null;
+    this.#paint(null);
     this.broken = false;
     this.#key = '';
     URL.revokeObjectURL(this.#url);

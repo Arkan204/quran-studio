@@ -1,6 +1,7 @@
 /**
  * The proof that a frame looks right, in a real Chrome: like the reference design, with the same lines at every size,
- * never outside the free area, in every font of the app, never cut off, never with an old text, and the same in a worker.
+ * never outside the free area, in every font of the app, never cut off, never with an old text, and the same in a worker. The
+ * surah and the reciter at the top never touch each other.
  *
  * node tests/browser/picture.mjs [name of one case]
  */
@@ -260,6 +261,77 @@ const CASES = {
       if (format === 'tall') check('faces: without vowel signs where a font has none', seen.every(({ bare }) => bare === 'حەلاڵ'));
       if (format === 'tall') check('faces: all of them look about equally large', seen.every(({ wide }) => Math.abs(wide / usual - 1) < 0.25), seen.map(({ font, wide, line }) => `${font} ${(wide / usual).toFixed(2)} (${line})`).join(', '));
     }
+  },
+
+  /** The surah and the reciter stand close together, and every video has them on every frame. */
+  async names(page) {
+    const text = surahText(3);
+    const seen = await page.evaluate(async ({ FORMATS, text, clip }) => {
+      const { namesOf } = await import('/src/lib/names.ts');
+      const { FONTS, openFont } = await import('/src/lib/fonts.svelte.ts');
+      const [surahs, reciters] = await Promise.all(['surahs', 'reciters'].map(async (name) => (await fetch(`/data/${name}.json`)).json()));
+      const titles = surahs.map((surah) => namesOf({ names: true, first: 1, last: surah.ayahs, sound: { reciter: null, name: '' } }, surah)[0]);
+      const faces = [];
+      for (const font of FONTS) faces.push([font?.id ?? 'main', await openFont(font)]);
+      const styleOf = (format, face, names, look = {}) => frame.styleOf({ look: 'black', format, arabic: 1, tafsir: 1, ...look }, face, names);
+
+      /** The highest and the lowest ink in every column at the top of a frame. */
+      const columns = (style, width, height) => {
+        const { pen } = canvasOf(width, Math.round(height * 0.26));
+        frame.drawFrame(pen, width, height, null, style, 0, undefined, 1);
+        const { data } = pen.getImageData(0, 0, width, pen.canvas.height);
+        const [high, low] = [new Int32Array(width).fill(1e6), new Int32Array(width).fill(-1e6)];
+        for (let k = 0; k < data.length; k += 4) {
+          if (data[k] < 60) continue;
+          const [x, y] = [(k / 4) % width, Math.floor(k / 4 / width)];
+          high[x] = Math.min(high[x], y);
+          low[x] = y;
+        }
+        return { high, low };
+      };
+      const out = [];
+      for (const format of FORMATS) {
+        const [width, height] = frame.SIZE[format];
+        for (const [font, face] of faces) {
+          const above = titles.map((title) => columns(styleOf(format, face, [title]), width, height).low);
+          const below = reciters.map(({ name }) => columns(styleOf(format, face, ['\u200b', name]), width, height).high);
+          let [least, pair] = [Infinity, ''];
+          above.forEach((low, i) =>
+            below.forEach((high, k) => {
+              for (let x = 0; x < width; x++) {
+                if (high[x] - low[x] - 1 < least) [least, pair] = [high[x] - low[x] - 1, `${titles[i]} / ${reciters[k].name}`];
+              }
+            })
+          );
+          out.push({ format, font, least, pair });
+        }
+      }
+
+      // The largest video with large texts: whatever is drawn once must still be there on the next frame.
+      const pen = OffscreenCanvasRenderingContext2D.prototype;
+      const { fillText } = pen;
+      const back = canvasOf(64, 36).canvas;
+      const one = canvasOf(3840, 2160);
+      const style = styleOf('wide', mainFace(), [titles[2], reciters[13].name], { arabic: 1.3, tafsir: 1.3, back: { dim: 0.4, place: 0.5 } });
+      const words = frame.textOf({ showTafsir: true, showNumbers: true }, clip, text);
+      const written = [0, 1].map(() => {
+        let count = 0;
+        pen.fillText = function (...line) {
+          count++;
+          fillText.apply(this, line);
+        };
+        frame.drawFrame(one.pen, 3840, 2160, words, style, 1, back);
+        pen.fillText = fillText;
+        return count;
+      });
+      return { out, written, pairs: titles.length * reciters.length };
+    }, { FORMATS, text, clip: clipOf(text, 147, 0, 9) });
+    for (const format of FORMATS) {
+      const all = seen.out.filter((one) => one.format === format);
+      const [close] = [...all].sort((a, b) => a.least - b.least);
+      check(`names: the surah and the reciter never touch each other, ${format}`, all.length >= 7 && close.least >= 1, `${all.length} fonts, ${seen.pairs} pairs each: ${all.map(({ font, least }) => `${font} ${least}`).join(', ')} px, closest ${close.pair}`);
+    }
+    check('names: the largest video draws them and the text only once', seen.written[0] > 8 && seen.written[1] === 0, `${seen.written.join(', then ')} lines`);
   },
 
   /** Some fonts have strokes that go far beyond the ends of a line. None of the app does, so here the browser only says it. */

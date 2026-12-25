@@ -1,6 +1,5 @@
-import { faceOf } from '../lib/fonts.svelte';
-import { placesOf, styleOf, textOf } from '../lib/render/frame';
-import { added, COVERED, frameOf, isCovered, isEqual, kept, linesAt, pushed, snapped, stepped, USUAL, type Frame, type Which } from '../lib/render/place';
+import { placesOf, textOf } from '../lib/render/frame';
+import { added, coveredFor, frameOf, isEqual, kept, linesAt, pushed, snapped, stepped, USUAL, type Frame, type Which } from '../lib/render/place';
 import type { Studio } from '../lib/studio.svelte';
 import type { Shift, Shifts } from '../lib/types';
 
@@ -17,8 +16,8 @@ export class Placing {
   #drags = 0;
 
   readonly #places = $derived.by(() => {
-    const { project, clip, text } = this.studio;
-    return placesOf(textOf(project, clip, text), styleOf(project, faceOf(project.font)));
+    const { project, clip, text, style } = this.studio;
+    return placesOf(textOf(project, clip, text), style);
   });
   /** Around every text on the screen, where it stands now. */
   readonly #frames = $derived.by(() => {
@@ -32,10 +31,7 @@ export class Placing {
   /** Lines that show where the text stands exactly as usual, or exactly in line with the other one. */
   readonly lines = $derived.by(() => linesAt(this.#places.spots, this.#places.shift, this.which));
   /** Where TikTok and Instagram draw over the picture, as soon as a text stands under it. */
-  readonly covered = $derived.by(() => {
-    const { format } = this.studio.project;
-    return this.#frames.some(({ frame }) => isCovered(format, frame)) ? COVERED[format] : [];
-  });
+  readonly covered = $derived.by(() => coveredFor(this.studio.project.format, this.#frames.map(({ frame }) => frame)));
   /** Parts that stand somewhere else than the whole video has them. */
   readonly own = $derived.by(() => this.studio.clips.filter((clip) => clip.shift).length);
   /** Somebody has moved something in this video. */

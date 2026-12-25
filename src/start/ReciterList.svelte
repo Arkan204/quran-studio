@@ -2,9 +2,10 @@
   import { sample } from '../lib/sample.svelte';
   import { recites } from '../lib/sound/recite';
   import { nameOf, source } from '../lib/source.svelte';
-  import type { Reciter } from '../lib/types';
+  import type { Reciter, Surah } from '../lib/types';
   import { language } from '../lib/words.svelte';
   import Icon from '../ui/Icon.svelte';
+  import Report from '../ui/Report.svelte';
   import { reveal, roving } from '../ui/roving';
 
   interface Props {
@@ -13,13 +14,15 @@
     chosen: string | null;
     /** Name of the person's own file, when there is one. */
     own: string;
-    surah: number;
-    ayah: number;
+    surah: Surah;
+    first: number;
+    last: number;
     onpick: (voice: Reciter | File) => void;
   }
 
-  let { reciters, chosen, own, surah, ayah, onpick }: Props = $props();
+  let { reciters, chosen, own, surah, first, last, onpick }: Props = $props();
   const { t } = $derived(language);
+  const voice = $derived(reciters.find(({ key }) => key === chosen));
   let list: HTMLDivElement;
 
   $effect(() => {
@@ -38,7 +41,7 @@
 
 <div class="list scroll" bind:this={list} {@attach roving}>
   <label class={['row own', { on: chosen === null }]}>
-    <input class="sr" type="file" accept="audio/*,video/mp4,video/webm,.mp3,.m4a,.wav,.ogg,.flac" onchange={open} />
+    <input class="sr" type="file" accept="audio/*,video/mp4,video/webm,video/quicktime,.mp3,.m4a,.wav,.ogg,.flac,.mov" onchange={open} />
     <Icon name="music" size={17} />
     <span class="name">{own || t.ownSound}</span>
     {#if !own}<span class="hint">{t.ownSoundHint}</span>{/if}
@@ -46,14 +49,14 @@
   {#each reciters as reciter (reciter.key)}
     {const on = $derived(reciter.key === chosen)}
     {const heard = $derived(sample.key === reciter.key)}
-    {const here = $derived(recites(reciter, surah))}
+    {const here = $derived(recites(reciter, surah.n))}
     <div class={['row', { on, away: !here }]} data-row>
       <button class="pick" aria-pressed={on} tabindex={on ? 0 : -1} onclick={() => onpick(reciter)}>
         <span class="name">{language.name(reciter)}</span>
         {#if !here}<span class="hint">{t.lacks}</span>{/if}
       </button>
       {#if here}
-        <button class={['hear', { heard }]} tabindex={on ? 0 : -1} aria-label={`${t.sample}: ${language.name(reciter)}`} aria-pressed={heard} onclick={() => sample.toggle(reciter, surah, ayah)}>
+        <button class={['hear', { heard }]} tabindex={on ? 0 : -1} aria-label={`${t.sample}: ${language.name(reciter)}`} aria-pressed={heard} onclick={() => sample.toggle(reciter, surah.n, first)}>
           {#if heard && sample.loading}<span class="busy"></span>{:else}<Icon name={heard ? 'pause' : 'volume'} size={16} />{/if}
         </button>
       {/if}
@@ -63,7 +66,7 @@
     <p>{t.soundsFrom}</p>
     {#if nameOf(source)}<p>{t.meaningsFrom} {nameOf(source)}</p>{/if}
     <p><a href="licences.txt" target="_blank">{t.licences}</a></p>
-    <p><a href="https://github.com/Arkan204/quran-studio/issues/new?template=1-text-or-time.yml" target="_blank" rel="noreferrer">{t.report}</a></p>
+    <Report seen={{ surah: surah.n, first, last, reciter: voice ? language.name(voice) : '' }} name={language.name(surah)} />
   </div>
 </div>
 <!-- Above the list it would push the rows down, under the finger that wants to try again. -->

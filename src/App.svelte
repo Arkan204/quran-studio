@@ -7,10 +7,10 @@
   import { loadVideoFonts } from './lib/render/fonts';
   import { loadSource } from './lib/source.svelte';
   import type { Before } from './lib/make';
-  import { loadPrefs } from './lib/prefs';
+  import { keptFiles } from './lib/prefs';
   import { getProject, tidy } from './lib/store';
   import { OpenError, Studio } from './lib/studio.svelte';
-  import { whenAlone } from './lib/tabs';
+  import { listen, whenAlone } from './lib/tabs';
   import type { Project, Reciter, Surah } from './lib/types';
   import { language } from './lib/words.svelte';
   import Start from './start/Start.svelte';
@@ -37,6 +37,11 @@
     if (!studio?.gone) return;
     problem = t.errLost;
     location.hash = '';
+  });
+
+  $effect(() => {
+    const id = before?.project.id;
+    if (id) return listen(id, (gone) => gone && forget(id));
   });
 
   /** Changes the screen. The page with the verse is on both of them and glides to its new place. */
@@ -72,7 +77,7 @@
       }
       unsaved = false;
       const { project, sound } = old;
-      before = { project, sound: new File([sound], `${project.sound.name}.sound`, { type: sound.type }) };
+      before = { project, sound: new File([sound], `${project.sound.name}.sound`, { type: sound.type }), gone: old.gone };
     }
     if (!id) {
       await turnTo(() => ([studio, view] = [null, 'start']));
@@ -116,10 +121,14 @@
     await begin();
     // Sounds that no video uses any more, and what is left of an export that was cut off.
     await whenAlone(async () => {
-      const { font, fonts } = loadPrefs(); // the next video begins with the last font, also when it is not in the list
-      await Promise.allSettled([tidy([...fonts, font]), removeOldFiles()]);
+      await Promise.allSettled([tidy(keptFiles()), removeOldFiles()]);
     });
   });
+
+  /** The person has deleted a video. The start screen still looks like it, but nothing leads back to it any more. */
+  function forget(id: string): void {
+    if (before?.project.id === id) before = { ...before, gone: true };
+  }
 
   async function open(project: Project): Promise<void> {
     problem = '';
@@ -143,7 +152,7 @@
   {/if}
 {:else if view === 'start' && surahs.length > 0}
   {#if problem}<p class="top" role="alert">{problem}<button onclick={() => (problem = '')}>{t.ok}</button></p>{/if}
-  <Start {surahs} {reciters} {before} onmade={open} />
+  <Start {surahs} {reciters} {before} onmade={open} ondeleted={forget} />
 {:else}
   <main class="wait">
     <h1>{t.app}</h1>

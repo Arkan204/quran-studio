@@ -198,7 +198,9 @@ function joinedClip(one: Clip, two: Clip, guessed: boolean, text: SurahText): Cl
   // Verses that are whole again have nothing left to check, and a guessed border is marked on both of its sides.
   const marks = [...new Set([...one.check, ...two.check])];
   const check = marks.filter((mark) => (mark === 'text' ? !spans.every((span) => isWhole(span, text)) : guessed));
-  return { ...one, spans, text: words, end: two.end, check };
+  // What somebody has set by hand stays, also when only the second one has it.
+  const { size = two.size, shift = two.shift } = one;
+  return { ...one, spans, text: words, end: two.end, check, ...(size && { size }), ...(shift && { shift }) };
 }
 
 function joinSpans(one: readonly Span[], two: readonly Span[]): Span[] {
@@ -272,11 +274,12 @@ export function passOn(clips: Clip[], id: string, caret: number, text: SurahText
   });
 }
 
-/** Gives the texts of a clip their own sizes, 1 for the usual one. */
+/** Gives the texts of a clip their own sizes, 1 for the usual one. A clip with two usual ones needs none. */
 export function setSize(clips: Clip[], id: string, size: Sizes): Clip[] {
   const same = showings(clips, id);
   if (same.every(({ size: old = { arabic: 1, tafsir: 1 } }) => old.arabic === size.arabic && old.tafsir === size.tafsir)) return clips;
-  return clips.map((one) => (same.includes(one) ? { ...one, size } : one));
+  const own = size.arabic === 1 && size.tafsir === 1 ? undefined : size;
+  return clips.map((one) => (same.includes(one) ? { ...one, size: own } : one));
 }
 
 /** Every clip stands where the whole video has it. */

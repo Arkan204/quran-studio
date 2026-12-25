@@ -1,7 +1,6 @@
 <script lang="ts">
   import type { Backdrop } from '../lib/backdrop.svelte';
-  import { faceOf } from '../lib/fonts.svelte';
-  import { fadeAt, styleOf, textOf } from '../lib/render/frame';
+  import { fadeAt, namesAt, textOf } from '../lib/render/frame';
   import type { Studio } from '../lib/studio.svelte';
   import { language } from '../lib/words.svelte';
   import Frame from '../ui/Frame.svelte';
@@ -12,10 +11,10 @@
   let { studio, backdrop, placing }: { studio: Studio; backdrop: Backdrop; placing: Placing } = $props();
   const { t } = $derived(language);
 
-  const style = $derived(styleOf(studio.project, faceOf(studio.project.font)));
   const ratio = $derived({ tall: 9 / 16, square: 1, wide: 16 / 9 }[studio.project.format]);
   // Standing still, the text is always fully visible, so there is something to look at and to edit.
   const alpha = $derived(studio.playing ? fadeAt(studio.clip, studio.time) : 1);
+  const shown = $derived(studio.playing ? namesAt(studio.clips, studio.time) : 1);
   let screen: HTMLDivElement;
 
   function textAt(index: number) {
@@ -37,7 +36,7 @@
 {#snippet ghost(index: number, label: string)}
   {const text = $derived(textAt(index))}
   <button class={['ghost', { gone: !text }]} disabled={!text} aria-label={label} onclick={() => studio.goTo(index)}>
-    {#if text}<Frame {text} {style} {alpha} back={backdrop.source} />{/if}
+    {#if text}<Frame {text} style={studio.style} {alpha} {shown} back={backdrop.source} />{/if}
   </button>
 {/snippet}
 
@@ -45,7 +44,7 @@
 <div class="view" dir="ltr" style:--ratio={ratio}>
   {#if ratio < 1}{@render ghost(studio.index - 1, t.previous)}{/if}
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (Space and the play button do the same) -->
-  <div class="screen" bind:this={screen} onclick={click}><div class="fit"><Frame text={textAt(studio.index)} {style} {alpha} back={backdrop.source} beat={backdrop.beat} label={nameOf(studio.clip, studio.clips)} />{#if placing.open}<PlaceFrames {placing} />{/if}</div></div>
+  <div class="screen" bind:this={screen} onclick={click}><div class="fit"><Frame text={textAt(studio.index)} style={studio.style} {alpha} {shown} back={backdrop.source} beat={backdrop.beat} label={nameOf(studio.clip, studio.clips)} />{#if placing.open}<PlaceFrames {placing} />{/if}</div></div>
   {#if ratio < 1}{@render ghost(studio.index + 1, t.next)}{/if}
 </div>
 

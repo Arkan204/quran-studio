@@ -22,6 +22,8 @@ export interface ExportJob {
   back: Blob | null;
   /** The font of the meanings. */
   face: Face;
+  /** What stands at the top of the video, see `namesOf`. */
+  names?: string[];
   options: ExportOptions;
 }
 
@@ -42,8 +44,11 @@ function measuredShare({ project, options }: ExportJob): number {
 /** How loud every video is, in LUFS: what phones and the big sites expect. */
 const LOUDNESS = -16;
 
-/** Whether this browser can make a video of this shape and size, and whether a video chip does the work. */
-export async function canExport(format: Format = 'tall', options: ExportOptions = { size: 1080, fps: 30 }): Promise<{ ok: boolean; hardware: boolean }> {
+/**
+ * Whether this browser can make a video of this shape and size, and whether a video chip does the work. Without them it is
+ * the smallest video: whether it can make any at all.
+ */
+export async function canExport(format: Format = 'tall', options: ExportOptions = { size: 720, fps: 30 }): Promise<{ ok: boolean; hardware: boolean }> {
   const drawing = typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined' && new OffscreenCanvas(1, 1).getContext('2d') !== null;
   const picture = pictureFor(format, options);
   const ok = drawing && (await findEncoder(picture, ['no-preference'])) !== null;
@@ -86,11 +91,13 @@ async function gainOf(sound: Blob, signal: AbortSignal, onprogress: (done: numbe
 /** Characters that Windows does not allow in a file name, and invisible ones that turn the direction of the text. */
 const NOT_IN_NAMES = /[\\/:*?"<>|\p{Cc}\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/gu;
 
-/** What the file is called: the surah, the verses and the voice, in the language of the person, and the shape. */
-export function fileName({ first, last, format }: Pick<Project, 'first' | 'last' | 'format'>, surah: string, voice: string): string {
-  const verses = first === last ? `${first}` : `${first}-${last}`;
-  const name = `${surah} ${verses} - ${voice}`.replace(NOT_IN_NAMES, ' ').replace(/\s+/g, ' ');
-  return `${Array.from(name).slice(0, 100).join('').trim()} ${{ tall: '9x16', square: '1x1', wide: '16x9' }[format]}.mp4`;
+/**
+ * What the file is called, without its ending: the surah with its verses, and the voice. Nearly all videos are tall, so only the
+ * other shapes are named.
+ */
+export function fileName(format: Format, title: string, voice: string): string {
+  const name = `${title} - ${voice}`.replace(NOT_IN_NAMES, ' ').replace(/\s+/g, ' ');
+  return Array.from(name).slice(0, 100).join('').trim() + { tall: '', square: ' 1x1', wide: ' 16x9' }[format];
 }
 
 function pictureFor(format: Format, { size, fps }: ExportOptions): Picture {
@@ -99,12 +106,12 @@ function pictureFor(format: Format, { size, fps }: ExportOptions): Picture {
   return { width: Math.round(width * scale), height: Math.round(height * scale), fps };
 }
 
-function planFor({ project, text, sound, back, face, options }: ExportJob, gain: number): Plan {
+function planFor({ project, text, sound, back, face, names, options }: ExportJob, gain: number): Plan {
   return {
     picture: pictureFor(project.format, options),
     length: project.sound.length,
     screens: project.clips.map((clip) => ({ start: clip.start, end: clip.end, text: textOf(project, clip, text) })),
-    style: styleOf(project, face),
+    style: styleOf(project, face, names),
     sound,
     gain,
     back: project.back && back ? { kind: project.back.kind, blob: back } : null

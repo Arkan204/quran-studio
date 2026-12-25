@@ -28,6 +28,7 @@ recitations come from outside: your browser loads them from MP3Quran.net.
 - **Your own recording works, too.** Choose an MP3 or a video from your device. A small neural network listens to it there,
   names the surah and the verses, and finds the time of every word.
 - **It tells you where to look.** Where the studio had to guess, or where a text goes by too fast to read, the part gets a mark.
+  One press joins a text that is too fast with the part beside it.
 - **What you see is what you get.** The same code draws the preview and the finished video, so every line breaks at the same
   place.
 - **Five looks, or your own picture or video behind the text.** Upright, square or wide, with a text size for the whole video
@@ -36,8 +37,9 @@ recitations come from outside: your browser loads them from MP3Quran.net.
   part, both together or only one of them. The studio shows where TikTok and Instagram draw over a tall video.
 - **The font that you like for the meaning.** Choose one from the list under "Look", or open a font file of your own. The
   studio makes all of them equally large and tells you when a font lacks Kurdish letters.
+- **The surah and the reciter at the top,** in small letters. One switch takes them away.
 - **MP4 up to 4K, up to 60 pictures a second,** written by your browser. On a normal laptop a Full HD video is finished several
-  times faster than it plays.
+  times faster than it plays. A picture of the first verse, for the cover, comes with it.
 - **Works without internet** once you have opened it, with the recitations that you have already used.
 - **In Kurdish and in English.** The screens also fit a phone, but nobody has tried the studio on a real phone yet.
 
@@ -104,6 +106,7 @@ Three things to know:
 | Firefox 162 on a computer | yes, tried once from start to end | yes |
 | Edge | should be the same as Chrome | should be the same as Chrome |
 | Safari, iPhone, Android phones | not tried on real devices yet | not known; built for Safari 16.4 and newer |
+| The browser inside TikTok, Instagram, Telegram and other apps | yes | no: these apps save no videos from a page |
 
 If you try one of the untested ones, [please say how it went](https://github.com/Arkan204/quran-studio/issues/new?template=4-tried-it.yml),
 also when everything worked.
@@ -111,11 +114,13 @@ also when everything worked.
 ## What is not perfect yet
 
 - Kurdish says things in another order than Arabic, and a computer decides where a long verse and its meaning are divided. In a
-  test with 380 such places, 347 were right or good enough. Nearly all the others had the mark that asks you to look.
+  test with 380 such places, 347 were right or good enough. Nearly all the others had the mark that asks you to look. In 153
+  difficult verses the places are written down, also by a computer.
 - The times of the words were made by a computer, too. In a test with passages from all 49 recordings, 94 of 100 verses began
   within a fifth of a second of the right time.
 - Nine recordings lack some surahs. One of the Kurdish reciters has only two.
-- With quick reciters some long meanings are gone before one can read them. The studio marks those.
+- With quick reciters some long meanings are gone before one can read them. The studio marks those, and can join most of them with
+  the part beside them.
 - The meaning is only written. A spoken one is planned.
 
 ## For developers

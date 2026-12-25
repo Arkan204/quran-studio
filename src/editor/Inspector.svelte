@@ -1,7 +1,6 @@
 <script lang="ts">
   import { tick, type Snippet } from 'svelte';
-  import { faceOf } from '../lib/fonts.svelte';
-  import { fits, resized, sizesOf, styleOf, textOf } from '../lib/render/frame';
+  import { fits, resized, sizesOf, textOf } from '../lib/render/frame';
   import type { Studio } from '../lib/studio.svelte';
   import type { Project, Sizes } from '../lib/types';
   import { language } from '../lib/words.svelte';
@@ -18,7 +17,7 @@
   const { t } = $derived(language);
   const clip = $derived(studio.clip);
   const shown = $derived(textOf(studio.project, clip, studio.text));
-  const style = $derived(styleOf(studio.project, faceOf(studio.project.font)));
+  const { style } = $derived(studio);
   const size = $derived(sizesOf(shown, style));
   const crowded = $derived(!fits(shown, style));
   /** The verse is alone on the screen. */
@@ -177,7 +176,7 @@
     <div class="meaning">
       <div class="field box">
         {#key clip.id}
-          <textarea id="meaning" bind:this={field} rows="2" lang="ckb" dir="rtl" aria-label={t.meaning} placeholder={t.meaning} value={clip.text} class={{ off: !studio.project.showTafsir }} onfocus={() => ((written = clip.id), studio.playing && studio.pause())} oninput={(event) => (studio.write(clip.id, event.currentTarget.value), void tick().then(showCuts))} onkeydown={typing} onmousedown={pointing} onclick={pointed}></textarea>
+          <textarea id="meaning" bind:this={field} rows="2" lang="ckb" dir="rtl" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label={t.meaning} placeholder={t.meaning} value={clip.text} class={{ off: !studio.project.showTafsir }} onfocus={() => ((written = clip.id), studio.playing && studio.pause())} oninput={(event) => (studio.write(clip.id, event.currentTarget.value), void tick().then(showCuts))} onkeydown={typing} onmousedown={pointing} onclick={pointed}></textarea>
         {/key}
         {@render tools('tafsir', t.meaningSizeHere, whole, alone)}
       </div>
@@ -197,7 +196,10 @@
       {:else if crowded}
         <p class="crowded" role="status">{t.tooLong}</p>
       {:else if studio.rushed.has(clip)}
-        <p class="crowded" role="status">{t.tooQuick}</p>
+        <p class="crowded" role="status">
+          {t.tooQuick}
+          {#if studio.cure}<button onclick={() => studio.joinCure()}>{studio.cure.side === 'next' ? t.cureNext : t.cureBefore}</button>{:else}{t.noCure}{/if}
+        </p>
       {/if}
     </div>
 
@@ -257,13 +259,14 @@
   /* Where room is scarce, this is only there while somebody writes. */
   .content:has(.notice) { --tip: none; }
   .content:not(.writing) :is(.cuts, .tip) { display: var(--tip, flex); }
-  .tip button { padding: 0 6px; color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+  :is(.tip, .crowded) button { padding: 0 6px; color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+  .crowded button { padding: 0; }
   .crowded { color: var(--warn); }
   .tools .crowded { line-height: 1.3; }
   kbd { font: inherit; font-size: 11.5px; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--edge); }
   .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .actions { flex: none; padding: 12px 18px 14px; }
-  @media (pointer: coarse) { .writing { scroll-padding-bottom: 100px; } .listen, .whole, .cuts button, .tip button { min-width: 44px; height: 44px; } .notice button { height: 44px; } }
+  @media (pointer: coarse) { textarea { font-size: 16px; } .writing { scroll-padding-bottom: 100px; } .listen, .whole, .cuts button, :is(.tip, .crowded) button { min-width: 44px; height: 44px; } .notice button { height: 44px; } }
   @media (hover: none) { .cuts span { display: none; } }
   @media (max-width: 1000px) { .content { --tip: none; } }
   @media (max-height: 820px) and (min-width: 1001px) {

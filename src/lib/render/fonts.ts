@@ -11,6 +11,8 @@ export const OWN_MAIN = own ? own[0].replace(/^.*\/|\.\w+$/g, '') : null;
 /** Own names, so a font of the page with the same name can never slip into the video. */
 const FILES = { 'Video Hafs': hafs, 'Video Kurdish': noto, ...(own && { 'Video Own': own[1] }) };
 const NOTO = '"Video Kurdish"';
+/** One letter of it, the ء of النساء and الإسراء. */
+const HAMZA = { name: 'Video Hamza', range: 'U+0621' };
 export const ARABIC_FONT = '"Video Hafs"';
 
 /** A font for the meaning, ready to draw with. Plain data, so that a worker can draw exactly the same. */
@@ -84,6 +86,7 @@ const shelf = (): FontFaceSet => ('document' in globalThis ? document : (globalT
 
 async function load(): Promise<void> {
   const fonts = Object.entries(FILES).map(([name, url]) => new FontFace(name, `url("${url}")`));
+  fonts.push(new FontFace(HAMZA.name, `url("${noto}")`, { unicodeRange: HAMZA.range }));
   await Promise.all(fonts.map((font) => font.load()));
   for (const font of fonts) shelf().add(font);
   if (own) main = { ...main, lower: thousandths(middleOf(measure('', '"Video Own"'), 'fontBoundingBox') - middleOf(measure('', NOTO), 'fontBoundingBox')) };
@@ -185,6 +188,14 @@ function boxOf(text: string, family: string, zoom = 1): string {
 
 /** True when a font cannot draw a text alone. Then the browser takes some of it from the font behind, so it looks different behind another one. */
 const lacks = (family: string, text: string): boolean => boxOf(text, `${family}, ${NOTO}`) !== boxOf(text, `${family}, ${ARABIC_FONT}`);
+
+/** From this height on a ء is no letter any more but a small sign above the others, in font sizes. */
+const RAISED = 0.3;
+
+/** The font for the name of a surah. Some Kurdish fonts, NRT among them, only have the ء that stands on another letter. */
+export function namingFont({ family, zoom }: Face): string {
+  return -measure('ء', family, zoom).actualBoundingBoxDescent / LARGE > RAISED ? `"${HAMZA.name}", ${family}` : family;
+}
 
 /** Letters without their mark and with it. Some fonts leave the mark out. */
 const PAIRS = ['رڕ', 'لڵ', 'یێ', 'یئ', 'فڤ', 'کگ', 'جچ'];

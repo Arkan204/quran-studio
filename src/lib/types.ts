@@ -181,6 +181,8 @@ export interface Project {
   shift?: Shifts | null;
   showTafsir: boolean;
   showNumbers: boolean;
+  /** The surah and the reciter stand at the top of the picture. The videos from before version 1.4 do not say it, and have none. */
+  names?: boolean;
   /** Without one, the meanings are in the usual font. */
   font?: Font | null;
   format: Format;
@@ -195,6 +197,8 @@ export interface Look {
   back: string | [at: number, color: string][];
   arabic: string;
   tafsir: string;
+  /** How strong the name of the reciter is, 0 to 1, where nobody could read the usual one, see `STRENGTH`. */
+  reciter?: number;
 }
 
 export interface ExportOptions {

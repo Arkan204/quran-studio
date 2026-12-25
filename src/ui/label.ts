@@ -18,6 +18,12 @@ function placeOf(clip: Clip, clips: Clip[]): string {
   return part === null ? t.ayahN(language.num(first)) : t.part(language.num(first), language.num(part));
 }
 
+/** "ئایەتی ٣" or "ئایەتی ٣ تا ٥" */
+export const versesOf = ({ first, last }: Pick<Project, 'first' | 'last'>): string => {
+  const { t } = language;
+  return first === last ? t.ayahN(language.num(first)) : t.ayahs(language.num(first), language.num(last));
+};
+
 /** "١ تا ١١" */
 export const rangeOf = ({ first, last }: Pick<Project, 'first' | 'last'>): string =>
   first === last ? language.num(first) : `${language.num(first)} ${language.t.to} ${language.num(last)}`;

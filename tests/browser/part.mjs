@@ -48,7 +48,7 @@ const helpers = (page) => {
 
 async function onComputer() {
   const { browser, page, problems, shot } = await open();
-  const { press, make, kept, find, made, part, has, sizes } = waysOf(page);
+  const { press, withoutNames, make, kept, find, made, part, has, sizes } = waysOf(page);
   const { picture, beside, size } = helpers(page);
   const undo = async () => {
     await page.click('[aria-label="گەڕاندنەوە"]');
@@ -56,6 +56,7 @@ async function onComputer() {
   };
   try {
     await page.evaluateOnNewDocument(watch);
+    await withoutNames();
     await make('93', 'پێشەوا قادر کوردی'); // he says verses 1 to 3 twice
     const clips = (await kept())[0].clips;
 
@@ -164,7 +165,7 @@ async function onComputer() {
 /** Texts that fill the picture: how large can they become, and what happens to the other one? */
 async function withLittleRoom() {
   const { browser, page, problems, shot } = await open({ width: 1366, height: 768 });
-  const { make, has, next, sizes } = waysOf(page);
+  const { withoutNames, make, has, next, sizes } = waysOf(page);
   const { picture, size } = helpers(page);
   const note = (box) => page.$eval(`${box} .tools`, (row) => row.querySelector('.crowded')?.textContent ?? '');
   const plays = () => has('[aria-label="ڕایبگرە"]');
@@ -179,6 +180,7 @@ async function withLittleRoom() {
   };
   try {
     // One press takes the room that is left, also when it is less than a whole step, and says at once that there is no more.
+    await withoutNames();
     await make('98');
     for (let k = 0; k < 3; k++) await size('.arabic', LARGER);
     let [verse, meaning] = [0, 0];
@@ -248,9 +250,10 @@ async function withLittleRoom() {
 
 async function onPhone() {
   const { browser, page, problems, shot } = await open({ width: 390, height: 844, phone: true });
-  const { makeOnPhone, tap, has, sizes } = waysOf(page);
+  const { withoutNames, makeOnPhone, tap, has, sizes } = waysOf(page);
   const { picture } = helpers(page);
   try {
+    await withoutNames();
     await makeOnPhone('93');
     await tap('شێواز', 'nav');
     await tap('تەنها قەبارەی ئەم بەشە بگۆڕە', '.sheet');

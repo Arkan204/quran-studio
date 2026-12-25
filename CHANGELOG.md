@@ -2,6 +2,24 @@
 
 What is new for the people who use the studio. Versions follow [Semantic Versioning](https://semver.org).
 
+## 1.4.0 (2026-12-25)
+
+- The surah, its verses and the reciter stand in small letters at the top of new videos. Under "Look" you can switch them off with
+  "Surah and reciter". Videos that you saved before stay without them until you switch them on.
+- When the video is finished, "Save the cover" gives you a picture of the first verse for TikTok or Instagram.
+- On a phone the finished video goes where you look for it: an iPhone offers its own list, and "Save Video" puts it into your
+  photos. TikTok, Instagram, Telegram and other apps open a link in a small browser that cannot save videos. The studio says so
+  now before you begin, and gives you the link to open in Chrome or Safari.
+- In 146 more verses it is written down where the verse and its meaning can be divided together, or that they cannot. So the right
+  meaning is under the right words more often.
+- When a meaning passes too quickly to be read, one press joins it with a part beside it, and the studio says which one.
+- "Found a mistake?" under "Full meaning" writes an email or a report with the surah, the verse and the reciter in it.
+- The picture or film of your own that you used last stays for the next video, also when you delete the video that it was in.
+- On a phone the picture stays larger while you change something.
+- Spaces that were wrong in the meanings and in the longer explanations, and two missing question marks, are corrected. No other
+  sign has changed.
+- Videos that you saved before look exactly as they did.
+
 ## 1.3.0 (2026-12-25)
 
 - Move the texts by hand: press "Position" and drag them on the picture. You can move all texts of the video at once, the verse and

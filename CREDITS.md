@@ -22,11 +22,12 @@ The Arabic text is the one of QuranEnc.com, and every letter and mark of it was 
 are left out, some small alefs have a line to stand on, and the dot under the ra of 11:41 has the code that the font can draw.
 Our first copy came with quran-json as well, which has it from QuranEnc.com.
 
-**The meaning on a video** is the author's own sentence at the beginning of his explanation. In 16 verses it goes on with the
-words that follow. In 18 the end was chosen by hand, mostly because he set no full stop there. More than 150 slips of the
-keyboard and about 800 spaces were corrected, and 7:28 and 37:155 end with a question mark, as in his printed book. In 180 verses a part of the Arabic had no words there. They were copied from his printed book (60
-verses), from his explanation (8), or from the two other books above, and `added` names them. Under "Full meaning" stands
-everything that he says about the verse. The places where some verses can be divided (`places`) were added here.
+**The meaning on a video** is the author's own sentence at the beginning of his explanation. In 16 verses it goes on with
+the words that follow. In 18 the end was chosen by hand, mostly because he set no full stop there. More than 150 slips of
+the keyboard and about 800 spaces were corrected, and 7:28 and 37:155 end with a question mark, as in his printed book. In
+180 verses a part of the Arabic had no words there. They were copied from his printed book (60 verses), from his
+explanation (8), or from the two other books above, and `added` names them. Under "Full meaning" stands everything that he
+says about the verse. The places where some verses can be divided (`places`) were added here.
 
 Our copy of the text comes from the app [Tafsiri Noor](https://github.com/H4zh4n/TafseeriNoor), where a hundred volunteers prepared
 it. May Allah reward them.

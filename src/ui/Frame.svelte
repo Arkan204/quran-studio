@@ -5,13 +5,15 @@
     text: FrameText | null;
     style: FrameStyle;
     alpha?: number;
+    /** How visible the names at the top are, when that is not `alpha`. */
+    shown?: number;
     back?: CanvasImageSource | null;
     /** Changes when `back` shows a new picture, because a playing video is always the same object. */
     beat?: number;
     label?: string;
   }
 
-  let { text, style, alpha = 1, back = null, beat = 0, label = '' }: Props = $props();
+  let { text, style, alpha = 1, shown, back = null, beat = 0, label = '' }: Props = $props();
   let canvas: HTMLCanvasElement;
   let width = $state(0);
   let height = $state(0);
@@ -44,7 +46,7 @@
     if (canvas.width !== width) canvas.width = width;
     if (canvas.height !== height) canvas.height = height;
     const context = canvas.getContext('2d', { alpha: false });
-    if (context) drawFrame(context, width, height, text, style, alpha, back ?? undefined);
+    if (context) drawFrame(context, width, height, text, style, alpha, back ?? undefined, shown);
   });
 </script>
 

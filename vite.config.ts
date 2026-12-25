@@ -25,6 +25,33 @@ const policy: Plugin = {
   transformIndexHtml: () => [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: POLICY }, injectTo: 'head-prepend' }]
 };
 
+/** The picture that goes with a link to the site, with its size in pixels. */
+const CARD = { file: 'docs/images/share.png', width: 1200, height: 630 };
+
+/**
+ * What WhatsApp, Telegram and Facebook show when somebody sends the link. They ask for whole addresses, so the site only has it
+ * when it knows its own: SITE.
+ */
+const card = (site: string): Plugin => ({
+  name: 'card',
+  apply: 'build',
+  transformIndexHtml: () =>
+    Object.entries({
+      'og:type': 'website',
+      'og:url': site,
+      'og:locale': 'cb_IQ', // what Facebook calls Kurdish Sorani
+      'og:title': 'ستۆدیۆی قورئان | Quran Studio',
+      'og:description': 'لەناو براوسەرەکەتدا ڤیدیۆی قورئان بە تەفسیری کوردییەوە دروست بکە.',
+      'og:image': new URL('share.png', site).href,
+      'og:image:width': `${CARD.width}`,
+      'og:image:height': `${CARD.height}`,
+      'twitter:card': 'summary_large_image'
+    }).map(([name, content]) => ({ tag: 'meta', attrs: { [name.startsWith('og:') ? 'property' : 'name']: name, content }, injectTo: 'head' as const })),
+  writeBundle({ dir }) {
+    cpSync(join(import.meta.dirname, CARD.file), `${dir}/share.png`);
+  }
+});
+
 /** What a site of your own can replace: the texts, the index of the search and the names. The hashes of the Arabic text always stay the ones of public/data. */
 const OWN = [...Array.from({ length: 114 }, (_, i) => `text/${i + 1}.json`), 'search/index.json', 'source.json'];
 
@@ -101,10 +128,10 @@ const licences = (ownMeaning: boolean): Plugin => ({
 });
 
 export default defineConfig(({ mode }) => {
-  const { TEXTS } = loadEnv(mode, import.meta.dirname, 'TEXTS');
+  const { TEXTS, SITE } = loadEnv(mode, import.meta.dirname, ['TEXTS', 'SITE']);
   return {
     base: './', // works in any folder of any web server
-    plugins: [svelte(), policy, ...(TEXTS ? [ownTexts(TEXTS)] : []), offline, licences(Boolean(TEXTS))],
+    plugins: [svelte(), policy, ...(SITE ? [card(SITE)] : []), ...(TEXTS ? [ownTexts(TEXTS)] : []), offline, licences(Boolean(TEXTS))],
     define: { __VERSION__: JSON.stringify(Date.now().toString(36)) }, // the offline worker drops the files of older versions
     worker: { format: 'es' },
     optimizeDeps: { include: ['mediabunny', '@mediabunny/aac-encoder', 'onnxruntime-web/wasm'] }, // found before the page asks for them

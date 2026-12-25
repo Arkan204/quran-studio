@@ -1,33 +1,51 @@
 <script lang="ts">
-  import type { Backdrop } from '../lib/backdrop.svelte';
+  import { BackError, type Backdrop } from '../lib/backdrop.svelte';
+  import { insideApp, isApple } from '../lib/device';
   import { messageOf } from '../lib/errors';
   import { canExport, exportVideo, fileName } from '../lib/export';
-  import { faceOf, openFont } from '../lib/fonts.svelte';
+  import { openFont } from '../lib/fonts.svelte';
+  import { namesOf } from '../lib/names';
   import { loadPrefs, savePrefs } from '../lib/prefs';
-  import { drawFrame, SIZE, styleOf, textOf } from '../lib/render/frame';
+  import { drawFrame, SIZE, styleOf, textOf, type FrameStyle } from '../lib/render/frame';
   import { getBlob } from '../lib/store';
   import type { Studio } from '../lib/studio.svelte';
-  import type { ExportOptions, ExportProgress, Reciter } from '../lib/types';
-  import { language } from '../lib/words.svelte';
+  import type { ExportOptions, ExportProgress, Project, Reciter, SurahText } from '../lib/types';
+  import { language, titleOf } from '../lib/words.svelte';
   import Dialog from '../ui/Dialog.svelte';
   import Icon from '../ui/Icon.svelte';
+  import Inside from '../ui/Inside.svelte';
   import { voiceOf } from '../ui/label';
+  import { phone } from '../ui/screen.svelte';
 
   /** `onlook`: the person wants to see a part that is not good yet. */
   let { studio, reciters, backdrop, onlook, onclose }: { studio: Studio; reciters: Reciter[]; backdrop: Backdrop; onlook: () => void; onclose: () => void } = $props();
   const { t } = $derived(language);
   const prefs = loadPrefs();
+
+  interface Finished {
+    file: File;
+    url: string;
+  }
+
+  /** On an iPhone a download goes to the files. Only the list that also shares a video can put it into the photos, where every app looks for it. */
+  const apple = isApple();
+  /** The browser of another app, which loses downloads. On an iPhone it can often share, and then the video can still be saved. */
+  const inside = insideApp();
+  /** Chrome refuses to share more than this, and only says so when somebody has pressed the button. */
+  const MOST_SHARED = 50 * 1024 * 1024;
   const [width, height] = $derived(SIZE[studio.project.format]);
 
   let size = $state<ExportOptions['size']>(prefs.size);
   let fps = $state<ExportOptions['fps']>(prefs.fps);
   let progress = $state.raw<ExportProgress | null>(null);
   const busy = $derived(progress !== null);
-  let video = $state.raw<File | null>(null);
-  let url = $state('');
-  let cover = $state('');
+  /** The finished video and its cover, with an address for each. */
+  let video = $state.raw<Finished | null>(null);
+  let cover = $state.raw<Finished | null>(null);
   let left = $state('');
   let problem = $state('');
+  /** The phone did not want to share the video. */
+  let refused = $state(false);
   let able = $state(true);
   let stop = new AbortController();
 
@@ -45,7 +63,11 @@
   }
 
   const megabytes = (bytes: number) => `${language.num(bytes < 9.95e6 ? (bytes / 1e6).toFixed(1) : Math.round(bytes / 1e6))} MB`;
-  const shareable = $derived(video !== null && (navigator.canShare?.({ files: [video] }) ?? false));
+  const canShare = (file: File): boolean => navigator.canShare?.({ files: [file] }) ?? false;
+  const tooLarge = $derived(!apple && video !== null && video.file.size > MOST_SHARED);
+  const shareable = $derived(video !== null && !tooLarge && !(inside && refused) && canShare(video.file));
+  /** The list of the phone puts the video into the photos, also from inside another app. */
+  const toPhotos = $derived(apple && shareable);
 
   $effect(() => {
     canExport().then(({ ok }) => (able = ok), () => (able = false));
@@ -63,35 +85,77 @@
     };
   });
 
-  $effect(() => () => {
-    stop.abort();
-    for (const one of [url, cover]) URL.revokeObjectURL(one);
+  // The screen going to sleep would slow the work down or stop it. The browser lets go of it whenever another app is in front.
+  $effect(() => {
+    if (!busy) return;
+    let lock: WakeLockSentinel | null | undefined;
+    let over = false;
+    const hold = async (): Promise<void> => {
+      if (document.visibilityState !== 'visible') return;
+      lock = await navigator.wakeLock?.request('screen').catch(() => null);
+      if (over) void lock?.release();
+    };
+    void hold();
+    document.addEventListener('visibilitychange', hold);
+    return () => {
+      over = true;
+      document.removeEventListener('visibilitychange', hold);
+      void lock?.release();
+    };
   });
 
-  /** The first part with its whole text. The video itself begins without any, so it would look empty until somebody plays it. */
-  async function coverOf({ project, text }: Pick<Studio, 'project' | 'text'>): Promise<string> {
-    const canvas = new OffscreenCanvas(width, height);
-    drawFrame(canvas.getContext('2d')!, width, height, textOf(project, project.clips[0]!, text), styleOf(project, faceOf(project.font)), 1, backdrop.source ?? undefined);
-    return URL.createObjectURL(await canvas.convertToBlob());
+  const finished = (blob: Blob, name: string): Finished => ({ file: new File([blob], name, { type: blob.type }), url: URL.createObjectURL(blob) });
+
+  $effect(() => () => {
+    stop.abort();
+    for (const one of [video, cover]) if (one) URL.revokeObjectURL(one.url);
+  });
+
+  /**
+   * The first verse with its whole text, as large as the video and never smaller than 1080, because people upload it as the cover.
+   * The video itself begins without any text, so it would look empty until somebody plays it. The basmala would be the same
+   * picture for every surah.
+   */
+  async function coverOf(project: Project, text: SurahText, style: FrameStyle): Promise<Blob> {
+    const clip = project.clips.find(({ spans }) => spans.some(({ ayah }) => ayah > 0)) ?? project.clips[0]!;
+    const scale = Math.max(size, 1080) / Math.min(width, height);
+    const canvas = new OffscreenCanvas(Math.round(width * scale), Math.round(height * scale));
+    await backdrop.goTo((clip.start + clip.end) / 2);
+    drawFrame(canvas.getContext('2d')!, canvas.width, canvas.height, textOf(project, clip, text), style, 1, backdrop.source ?? undefined);
+    backdrop.follow(studio.time, false, studio.rate);
+    return canvas.convertToBlob({ type: 'image/jpeg', quality: 0.95 });
   }
 
-  function save(): void {
-    if (!video) return;
+  function save({ file, url }: Finished): void {
     const link = document.createElement('a');
     link.href = url;
-    link.download = video.name;
+    link.download = file.name;
     link.click();
   }
 
+  /** False when the phone refuses. It does not when the person closes the list, or presses again while the list is still opening. */
+  const share = ({ file }: Finished): Promise<boolean> =>
+    navigator.share({ files: [file] }).then(
+      () => true,
+      (error: unknown) => error instanceof DOMException && ['AbortError', 'InvalidStateError'].includes(error.name)
+    );
+
+  async function shareVideo(): Promise<void> {
+    if (video) refused = !(await share(video));
+  }
+
+  async function saveCover(): Promise<void> {
+    if (cover && !(apple && canShare(cover.file) && (await share(cover)))) save(cover);
+  }
+
+  const focus = (node: HTMLElement): void => node.focus({ preventScroll: true });
+
   async function begin(): Promise<void> {
     studio.pause();
-    savePrefs({ size, fps });
     stop = new AbortController();
     problem = '';
     left = '';
     progress = { done: 0, stage: 'sound' };
-    // The screen going to sleep would slow the work down or stop it.
-    const awake = await navigator.wakeLock?.request('screen').catch(() => null);
     const began = performance.now();
     const report = (now: ExportProgress): void => {
       progress = now;
@@ -99,37 +163,55 @@
       if (now.done > 0.04 && spent > 2) left = t.left(language.clock(Math.ceil((spent / now.done) * (1 - now.done))));
     };
     try {
-      const { project, text, sound } = studio;
+      const { project, text, sound, surah } = studio;
       const { signal } = stop;
       const cancelled = new Promise<never>((_, fail) => (signal.onabort = fail));
       const face = await Promise.race([openFont(project.font), cancelled]);
       const back = project.back ? await getBlob(project.back.blob) : null;
-      const blob = await exportVideo({ project, text, sound, back: back ?? null, face, options: { size, fps } }, report, signal);
-      cover = await coverOf({ project, text }).catch(() => ''); // a finished video is never lost for want of a picture
-      video = new File([blob], fileName(project, language.name(studio.surah), voiceOf(project, reciters)), { type: 'video/mp4' });
-      url = URL.createObjectURL(video);
-      save();
+      if (back === undefined) throw new BackError('broken'); // better no video than one without the picture
+      const names = namesOf(project, surah);
+      const blob = await exportVideo({ project, text, sound, back, face, names, options: { size, fps } }, report, signal);
+      savePrefs({ size, fps }); // not before, or a quality that this device cannot do would be chosen again the next time
+      const name = fileName(project.format, titleOf(surah, project, language.lang), voiceOf(project, reciters));
+      const picture = await coverOf(project, text, styleOf(project, face, names)).catch(() => null); // a finished video is never lost for want of one
+      signal.throwIfAborted();
+      cover = picture && finished(picture, `${name} ${t.cover}.jpg`);
+      video = finished(blob, `${name}.mp4`);
+      save(video);
     } catch (error) {
       if (!stop.signal.aborted) problem = messageOf(error);
     } finally {
       progress = null;
-      void awake?.release();
     }
   }
 </script>
 
 <Dialog title={video ? t.ready : t.exportTitle} locked={busy} width="480px" {onclose}>
   <div class="body">
+    <p class="sr" role="status">{video ? t.ready : ''}</p>
     {#if video}
       <!-- svelte-ignore a11y_media_has_caption (the words are part of the picture) -->
-      <video src={url} poster={cover || undefined} controls playsinline style:aspect-ratio={`${width} / ${height}`}></video>
-      <p class="file"><bdi>{video.name}</bdi><span dir="ltr">{megabytes(video.size)}</span></p>
+      <video src={video.url} poster={cover?.url} controls playsinline style:aspect-ratio={`${width} / ${height}`}></video>
+      {#if toPhotos}<p class="file">{t.saveVideo}</p>{:else}<p class="file"><bdi>{video.file.name}</bdi><span dir="ltr">{megabytes(video.file.size)}</span></p>{/if}
       <div class="row">
-        <button class="button solid" onclick={save}><Icon name="download" size={17} />{t.again}</button>
-        {#if shareable}<button class="button" onclick={() => video && navigator.share({ files: [video] }).catch(() => {})}><Icon name="share" size={16} />{t.share}</button>{/if}
-        <button class="button" onclick={onclose}>{t.close}</button>
+        {#if toPhotos}
+          <button class="button solid" {@attach focus} onclick={shareVideo}><Icon name="share" size={17} />{t.saveOrShare}</button>
+          {#if !inside}<button class="button" onclick={() => video && save(video)}><Icon name="download" size={16} />{t.downloadIt}</button>{/if}
+        {:else}
+          <button class="button solid" {@attach focus} onclick={() => video && save(video)}><Icon name="download" size={17} />{t.again}</button>
+          {#if shareable}<button class="button" onclick={shareVideo}><Icon name="share" size={16} />{t.share}</button>{/if}
+        {/if}
+        {#if !phone.current}<button class="button" onclick={onclose}>{t.close}</button>{/if}
       </div>
-      <p class="hint">{t.coverHint}</p>
+      {#if refused && !inside}<p class="problem" role="alert"><Icon name="warning" size={17} />{t.notShared}</p>{:else if tooLarge && phone.current && !inside}<p class="hint">{t.tooLarge}</p>{/if}
+      {#if inside && !toPhotos}
+        <p class="stuck"><Icon name="warning" size={17} /><Inside /></p>
+      {:else if cover}
+        <div class="cover">
+          <p class="hint">{t.coverHint}</p>
+          <button class="button" onclick={saveCover}>{t.saveCover}</button>
+        </div>
+      {/if}
     {:else if progress}
       <div class="work">
         <p role="status">{{ sound: t.workingSound, picture: t.working, finish: t.finishing }[progress.stage]}</p>
@@ -149,7 +231,13 @@
         <div class="notice"><Icon name="eye" size={17} /><p>{t.unchecked(language.num(studio.unchecked.length))}</p><button class="tap" onclick={() => (studio.nextCheck(), onlook(), onclose())}>{t.lookAtThem}</button></div>
       {/if}
       {#if studio.rushed.size > 0}
-        <div class="notice"><Icon name="captions" size={17} /><p>{t.rushed(language.num(studio.rushed.size))}</p><button class="tap" onclick={() => (studio.goTo(studio.clips.findIndex((clip) => studio.rushed.has(clip))), onlook(), onclose())}>{t.lookAtThem}</button></div>
+        <div class="notice two">
+          <Icon name="captions" size={17} /><p>{t.rushed(language.num(studio.rushed.size))}</p>
+          <span>
+            {#if studio.canCure}<button class="tap" onclick={() => studio.cureAll()}>{t.joinThem}</button>{/if}
+            <button class="tap" onclick={() => (studio.nextRushed(), onlook(), onclose())}>{t.lookAtThem}</button>
+          </span>
+        </div>
       {/if}
       <fieldset>
         <legend>{t.quality}</legend>
@@ -187,19 +275,26 @@
   .begin { height: 50px; font-size: 16px; }
   .notice { padding: 9px 12px; display: flex; align-items: center; gap: 10px; border-radius: var(--r-m); background: #352a17; color: #ffd9a0; font-size: 13px; }
   .notice p { flex: 1; }
+  .two span { display: flex; gap: 8px; }
   .notice button { height: 32px; padding: 0 10px; border-radius: var(--r-s); background: #5a4520; color: #ffffff; }
   @media (pointer: coarse) { .notice button { height: 44px; } }
-  .problem { display: flex; gap: 9px; color: var(--warn); }
-  .problem :global(svg) { margin-top: 3px; }
+  /* Two buttons leave no room for the sentence there. */
+  @media (max-width: 520px) { .two { flex-wrap: wrap; } .two p { flex-basis: calc(100% - 27px); } .two span { flex: 1; } .two button { flex: 1; } }
+  .problem, .stuck { display: flex; gap: 9px; color: var(--warn); }
+  .stuck { padding-top: 14px; border-top: 1px solid var(--line); color: #ffd9a0; }
+  .problem :global(svg), .stuck :global(svg) { flex: none; margin-top: 3px; }
   .work { padding: 12px 0 4px; display: grid; gap: 9px; }
   .track { height: 8px; border-radius: 4px; background: var(--well); overflow: hidden; }
   .track span { display: block; height: 100%; border-radius: 4px; background: var(--lite); transition: inline-size 240ms linear; }
   .numbers { display: flex; justify-content: space-between; color: var(--dim); }
   .numbers b { color: var(--ink); }
   .hint { font-size: 13px; color: var(--dim); }
-  video { display: block; margin: 0 auto; max-width: 100%; height: min(46dvh, 420px); border-radius: var(--r-m); background: #000000; }
+  video { display: block; margin: 0 auto; max-width: 100%; height: min(42dvh, 420px); border-radius: var(--r-m); background: #000000; }
   .file { display: flex; justify-content: center; gap: 14px; font-size: 13px; color: var(--dim); overflow-wrap: anywhere; }
   .row { display: flex; gap: 10px; }
   .row .solid { flex: 1; }
+  .cover { display: flex; align-items: center; gap: 12px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .cover p { flex: 1; }
+  .cover .button { flex: none; }
   @media (max-width: 420px) { .four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>

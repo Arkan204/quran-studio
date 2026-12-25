@@ -35,7 +35,7 @@
   {#if studio.missed}<p role="alert">{messageOf(studio.missed)}</p>{/if}
 </div>
 <h2>{t.changeReciter}<small>{t.otherReciter}</small></h2>
-<ReciterList {reciters} chosen={studio.project.sound.reciter ?? (studio.project.sound.reciter === null ? null : '')} own={studio.project.sound.reciter === null ? studio.project.sound.name : ''} surah={studio.project.surah} ayah={studio.project.first} onpick={(voice) => studio.changeVoice(voice)} />
+<ReciterList {reciters} chosen={studio.project.sound.reciter ?? (studio.project.sound.reciter === null ? null : '')} own={studio.project.sound.reciter === null ? studio.project.sound.name : ''} surah={studio.surah} first={studio.project.first} last={studio.project.last} onpick={(voice) => studio.changeVoice(voice)} />
 
 <style>
   .now { flex: none; padding: 14px 18px; display: grid; gap: 2px; border-bottom: 1px solid var(--line); }

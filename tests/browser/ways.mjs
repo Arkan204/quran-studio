@@ -65,9 +65,15 @@ export function waysOf(page) {
     if (last) await upTo(last);
   }
 
-  /** Waits until the start screen has this verse. The first search loads the whole Quran, and a busy computer needs longer for it. */
+  /**
+   * Waits until the start screen has this verse and no other. The first search loads the whole Quran, and a busy computer needs longer
+   * for it. The first verse alone says nothing: the surah before may begin with the same number.
+   */
   const chosen = (ayah) =>
-    page.waitForFunction((number) => (document.querySelector('.range input')?.value ?? document.querySelectorAll('.choice b')[1]?.textContent) === number, { timeout: 30_000 }, kurdish(ayah));
+    page.waitForFunction((number) => {
+      const range = [...document.querySelectorAll('.range input')].map((input) => input.value);
+      return range.length > 0 ? range.every((value) => value === number) : document.querySelectorAll('.choice b')[1]?.textContent === number;
+    }, { timeout: 30_000 }, kurdish(ayah));
 
   /** Writes the number of the last verse. */
   async function upTo(last) {
@@ -76,6 +82,12 @@ export function waysOf(page) {
     await page.keyboard.press('Enter');
     await settle(300);
   }
+
+  /** Most tests look at the verse and its meaning. After this the next videos have nothing else in the picture; names.mjs has the names. */
+  const withoutNames = () =>
+    page.evaluateOnNewDocument((key) => {
+      if (origin !== 'null') localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key) ?? '{}'), names: false }));
+    }, `${NAME}.prefs`);
 
   /** The video is on the screen of a computer. */
   async function made() {
@@ -159,10 +171,18 @@ export function waysOf(page) {
       return all.sort((a, b) => b.made - a.made);
     }, NAME);
 
+  /** What the app remembers for the next video. `patch` changes it first. */
+  const prefs = (patch = {}) =>
+    page.evaluate((key, patch) => {
+      const all = { ...JSON.parse(localStorage.getItem(key)), ...patch };
+      localStorage.setItem(key, JSON.stringify(all));
+      return all;
+    }, `${NAME}.prefs`, patch);
+
   /** Waits until the program is on the device, so the site also opens without internet. */
   const ready = () => page.evaluate(() => navigator.serviceWorker.ready.then(() => new Promise((done) => (navigator.serviceWorker.controller ? done() : (navigator.serviceWorker.oncontrollerchange = done)))));
 
-  return { count, textOf, has, buttonOf, press, tap, find, upTo, make, made, makeOnPhone, part, longest, point, next, sizes, kept, ready };
+  return { count, textOf, has, buttonOf, press, tap, find, upTo, withoutNames, make, made, makeOnPhone, part, longest, point, next, sizes, kept, prefs, ready };
 }
 
 /** The tool that moves the texts: the picture, the frames on it, what is chosen and what is kept. */

@@ -248,15 +248,15 @@ describe('codecsFor', () => {
 });
 
 describe('fileName', () => {
-  it('says what is in the video, and which shape it has', () => {
-    expect(fileName({ first: 1, last: 11, format: 'tall' }, 'الضحى', 'میشاری عەفاسی')).toBe('الضحى 1-11 - میشاری عەفاسی 9x16.mp4');
-    expect(fileName({ first: 255, last: 255, format: 'wide' }, 'Al-Baqarah', 'Mishary Alafasy')).toBe('Al-Baqarah 255 - Mishary Alafasy 16x9.mp4');
+  it('says what is in the video, and the shape when it is not the usual one', () => {
+    expect(fileName('tall', 'سوورەتی الضحى', 'میشاری عەفاسی')).toBe('سوورەتی الضحى - میشاری عەفاسی');
+    expect(fileName('wide', 'Surah Al-Baqarah, Verse 255', 'Mishary Alafasy')).toBe('Surah Al-Baqarah, Verse 255 - Mishary Alafasy 16x9');
   });
 
   it('has nothing in it that a disk refuses', () => {
-    const name = fileName({ first: 1, last: 2, format: 'square' }, 'النور', `a/b\\c:d*?"<>|\n\u202e${'😀'.repeat(200)}`);
-    expect(name).toMatch(/^النور 1-2 - a b c d 😀+ 1x1\.mp4$/u);
-    expect(Array.from(name)).toHaveLength(108);
+    const name = fileName('square', 'النور', `a/b\\c:d*?"<>|\n\u202e${'😀'.repeat(200)}`);
+    expect(name).toMatch(/^النور - a b c d 😀+ 1x1$/u);
+    expect(Array.from(name)).toHaveLength(104);
   });
 });
 

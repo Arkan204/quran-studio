@@ -33,7 +33,7 @@ try {
   await press('تەفسیری تەواو', '.inspector');
   await settle(300);
   const { ckb, en } = await page.evaluate(async () => (await fetch('data/source.json')).json());
-  const names = await page.$$eval('dialog .tip', (all) => all.map((node) => node.textContent));
+  const names = await page.$$eval('dialog .book p', (all) => all.map((node) => node.textContent));
   check('the window with everything that is said about a verse tells whose words these are', !(ckb ?? en) || names.includes(ckb ?? en), names.join(' | '));
   const words = await (await page.$('dialog .part p')).boundingBox();
   const frame = await (await page.$('dialog')).boundingBox();

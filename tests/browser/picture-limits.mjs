@@ -167,7 +167,7 @@ const CASES = {
       const [first, second] = [loud.indexOf(true), loud.indexOf(true, 2 * 48000)].map((at) => at / 48000);
       check('no decoder: the page decodes the sound', !run.code && Math.abs(first - 1) < 0.001 && Math.abs(second - 3) < 0.001, `${run.message ?? ''}clicks at ${first.toFixed(4)} s and ${second.toFixed(4)} s`);
       const long = await page.evaluate(exportOnce, { project: { ...short, sound: { ...short.sound, length: 2000 } }, text, options: small });
-      check('no decoder: a sound too long for that is refused', long.code === 'unsupported', `${long.code} after ${long.seconds.toFixed(1)} s`);
+      check('no decoder: a sound too long for that is refused', long.code === 'long-sound', `${long.code} after ${long.seconds.toFixed(1)} s`);
     }, { given: { sound: click }, plugins: [patch] });
   },
 

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { layOut, SIZE, wantedSizes, type Row } from '../src/lib/render/layout.ts';
-import { added, isCovered, isUsual, kept, linesAt, pushed, settled, snapped, spotOf, stepped, USUAL, type Frame, type Spot, type Spots, type Which } from '../src/lib/render/place.ts';
+import { added, coveredFor, isUsual, kept, linesAt, pushed, settled, snapped, spotOf, stepped, USUAL, type Frame, type Spot, type Spots, type Which } from '../src/lib/render/place.ts';
 import type { Format, Shift, Shifts, SurahText } from '../src/lib/types.ts';
 
 const bakara = JSON.parse(readFileSync(new URL('../public/data/text/2.json', import.meta.url), 'utf8')) as SurahText;
@@ -413,11 +413,11 @@ describe('what TikTok and Instagram cover', () => {
     for (const [format, shape] of Object.entries(shapes)) {
       const here = all.filter((spots) => spots.shape === shape);
       expect(here.length).toBeGreaterThan(200);
-      expect(wrong(here, ({ arabic, tafsir }) => !isCovered(format as Format, arabic!) && !isCovered(format as Format, tafsir!))).toEqual([]);
+      expect(wrong(here, ({ arabic, tafsir }) => coveredFor(format as Format, [arabic!, tafsir!]).length === 0)).toEqual([]);
     }
   });
 
-  it('is the top, the bottom and the right edge of the lower half of a tall video', () => {
+  it('is the top, the bottom and both edges of the lower half of a tall video', () => {
     for (const [name, frame, covered] of [
       ['in the middle', spot(0.3, 0.4), false],
       ['at the top', spot(0.3, 0.03), true],
@@ -426,10 +426,21 @@ describe('what TikTok and Instagram cover', () => {
       ['beside the buttons', spot(0.45, 0.6), false],
       ['under the buttons', spot(0.57, 0.6), true],
       ['above the buttons', spot(0.57, 0.3), false],
-      ['at the left edge', spot(0.03, 0.6), false]
+      ['beside the buttons of the app in Arabic', spot(0.12, 0.6), false],
+      ['under the buttons of the app in Arabic', spot(0.03, 0.6), true],
+      ['above them', spot(0.03, 0.3), false]
     ] as const) {
-      expect(isCovered('tall', frame), name).toBe(covered);
-      expect(isCovered('square', frame) || isCovered('wide', frame), name).toBe(false);
+      expect(coveredFor('tall', [frame]).length > 0, name).toBe(covered);
+      expect([...coveredFor('square', [frame]), ...coveredFor('wide', [frame])], name).toEqual([]);
     }
+  });
+
+  it('shows the buttons on the side where a text is under them, and on the right when none is', () => {
+    const sides = (...texts: Frame[]) => coveredFor('tall', texts).filter(({ width }) => width < 1).map(({ x }) => (x === 0 ? 'left' : 'right'));
+    const [left, right, top] = [spot(0.03, 0.6), spot(0.57, 0.6), spot(0.3, 0.03)];
+    expect(sides(top)).toEqual(['right']);
+    expect(sides(right, top)).toEqual(['right']);
+    expect(sides(left, top)).toEqual(['left']);
+    expect(sides(left, right)).toEqual(['right', 'left']);
   });
 });

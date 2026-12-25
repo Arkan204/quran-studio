@@ -4,6 +4,7 @@
   import type { Studio } from '../lib/studio.svelte';
   import { language } from '../lib/words.svelte';
   import Dialog from '../ui/Dialog.svelte';
+  import Report from '../ui/Report.svelte';
 
   let { studio, onclose }: { studio: Studio; onclose: () => void } = $props();
   const { t } = $derived(language);
@@ -25,7 +26,10 @@
 
 <Dialog title={t.fullMeaning} width="680px" {onclose}>
   <div class="text scroll">
-    {#if nameOf(source)}<p class="tip">{nameOf(source)}</p>{/if}
+    <div class="tip book">
+      <p>{nameOf(source)}</p>
+      <Report seen={{ surah: studio.surah.n, first: Math.max(1, ayahs[0]!), last: Math.max(1, ayahs.at(-1)!), reciter: studio.project.sound.reciter === null ? '' : studio.project.sound.name }} name={language.name(studio.surah)} />
+    </div>
     <p class="tip">{t.markTip}</p>
     {#each ayahs as ayah (ayah)}
       <h3>{ayah === 0 ? t.opening : t.ayahN(language.num(ayah))}</h3>
@@ -45,6 +49,7 @@
 <style>
   .text { padding: 14px 20px 22px; }
   .tip { color: var(--dim); font-size: 13px; }
+  .book { margin-bottom: 4px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; }
   h3 { margin: 16px 0 6px; font-weight: 700; }
   .part { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: start; padding: 12px 0; border-top: 1px solid var(--line); }
   .part p { font-size: 15px; line-height: 1.85; color: #c9ccd1; }
