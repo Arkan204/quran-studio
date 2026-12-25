@@ -141,8 +141,8 @@ try {
     const [least, most] = [Math.min(...blue), Math.max(...blue)];
     return { width: picture.naturalWidth, apart: most - least, edge: blue.filter((value) => value > least + 8 && value < most - 8).length };
   });
-  // It has the size of the video. JPEG keeps colours for two pixels at a time, so an edge is a little wider than in the picture.
-  check('the cover of the finished video is as sharp as the own picture', cover.width === 720 && cover.apart > 40 && cover.edge <= 6, `${cover.edge} pixels between the colours, ${cover.width} wide`);
+  // The video is a small one, the cover is not. JPEG keeps colours for two pixels at a time, so an edge is a little wider than in the picture.
+  check('the cover of the finished video is as sharp as the own picture', cover.width === 1080 && cover.apart > 40 && cover.edge <= 6, `${cover.edge} pixels between the colours, ${cover.width} wide`);
   await shot('look-3-cover');
 } catch (error) {
   check('the way was walked to its end', false, error.message);
