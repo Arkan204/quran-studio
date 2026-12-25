@@ -1,0 +1,25 @@
+name: recitations
+
+# The times in public/data/times belong to the files that MP3Quran.net had when they were made. When it replaces one of them, the app
+# refuses it, and this is how we hear about it. GitHub ends a schedule after 60 days without any change in the repository.
+on:
+  schedule:
+    - cron: '17 3 * * 5'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: the same files as when they were timed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: node scripts/check-recitations.mjs
