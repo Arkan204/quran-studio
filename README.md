@@ -43,7 +43,7 @@ recitations come from outside: your browser loads them from MP3Quran.net.
 - **Works without internet** once you have opened it, with the recitations that you have already used.
 - **In Kurdish and in English.** The screens also fit a phone, but nobody has tried the studio on a real phone yet.
 
-![Choosing a surah and a reciter, making the video, playing it and choosing another look](docs/images/demo.webp)
+![Choosing a surah and a reciter, making the video, playing it, choosing another look and moving the texts](docs/images/demo.webp)
 
 ## The text of the Quran
 
