@@ -49,9 +49,11 @@ verse has a meaning that begins with word 4 of `short`, both counted from 0. `[3
 because Kurdish says it in another order. When a person has rewritten the meaning, a place still counts as long as the words
 around it are there.
 
-Only a few verses have `places`. For all the others the studio finds the best places by itself, and marks a part when it is not
-sure. If it is wrong about a verse, please [tell us](https://github.com/Arkan204/quran-studio/issues/new?template=1-text-or-time.yml),
-or write the right places into the line of that verse.
+153 verses have `places`. Computers proposed them, and other computers read them beside both texts. No scholar has, so they can still
+be wrong, and then a person may correct them. For all the other verses the studio finds the best places by itself, and marks a part
+when it is not sure. If it is wrong about a verse, please
+[tell us](https://github.com/Arkan204/quran-studio/issues/new?template=1-text-or-time.yml), or write the right places into the line
+of that verse.
 
 **`added`** names the words of `short` that were missing there, and the book that lent them. In some verses a part of the Arabic has
 no words in the author's own sentence. Then they are copied from one of these books, where they stand for the same part of the same
@@ -141,7 +143,7 @@ the Arabic text is not shown. Then name the folder in a file `.env.local`:
 1. Write `text/1.json` to `text/114.json`, all of them. The Arabic words have to be the same as here. `basmala` is the meaning
    of the basmala before verse 1. `short` goes on the video, so one or two sentences without line breaks are best. You can add
    `full`, a longer explanation as a list with one text for every paragraph: the button "Full meaning" shows it. `basmala`,
-   `full` and `places` may be missing. A copy of our files still has `places` in a few verses: they count the words of our
+   `full` and `places` may be missing. A copy of our files still has `places` in some verses: they count the words of our
    `short`, so take them out where you write another one.
 2. `node scripts/build-index.mjs <folder>` checks the files and writes the index for the search.
 3. Write a `source.json` that says whose words they are: `{ "ckb": "…", "en": "…" }`. A name in one language is enough, and with

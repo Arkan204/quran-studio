@@ -182,6 +182,12 @@ function* borrowedProblems({ short, full, added = [] }, books) {
   }
 }
 
+/**
+ * Endings that belong to the name of God before them: (الله)یە and not (الله) یە. "یان" is not in the list, because it is also the word
+ * "or". Where "وە" is the word "and", a comma stands before it.
+ */
+const TORN_OFF = /الله\) ـ?(?:ی|یە|یەی|یش|دا|وە|م|ت|ش|مان|تان)(?![\p{L}\p{M}])/u;
+
 function* meaningProblems({ short, full, places = [], added = [], ...others }, words, verse, books) {
   if (!/\p{L}/u.test(short)) return yield 'the meaning is empty';
   for (const text of [short, ...full]) {
@@ -196,6 +202,8 @@ function* meaningProblems({ short, full, places = [], added = [], ...others }, w
   if (count(short, '(') !== count(short, ')') || count(short, '[') !== count(short, ']') || count(short, '"') % 2) yield 'an open bracket or quote';
   const mixed = short.match(/[\p{L}\p{M}]+/gu).find((word) => /[ەێۆڕڵڤپچژگ]/.test(word) && /[كىي\u064b-\u0652]/.test(word));
   if (mixed) yield `Arabic letters in the Kurdish word ${mixed}`;
+  const torn = TORN_OFF.exec(short);
+  if (torn) yield `an ending stands alone in "${torn[0]}"`;
   if (!lettersOf(full.join('')).includes(lettersOf(short.replace(...(CORRECTED[verse] ?? ['', '']))))) yield 'the explanation does not have the words of the meaning';
   yield* borrowedProblems({ short, full, added }, books);
   if (Object.keys(others).length > 0) yield `these fields do not belong to a meaning: ${Object.keys(others).join(', ')}`;
@@ -298,6 +306,7 @@ const BUILD_MISTAKES = [
   ['the verse number in the meaning', 103, meaning(2, (t) => `(٢) ${t}`)],
   ['a tag in the meaning', 103, meaning(2, replace(' ', '<br>'))],
   ['two spaces in the meaning', 103, meaning(2, replace(' ', '  '))],
+  ['an ending torn off behind the name of God', 1, meaning(2, replace('(الله)یە', '(الله) یە'))],
   ['an invisible sign in the meaning', 103, meaning(2, (t) => `${t.slice(0, 3)}\u202e${t.slice(3)}`)],
   ['a full stop after a question mark', 107, meaning(1, (t) => `${t}.`)],
   ['an Arabic letter in a Kurdish word', 103, meaning(2, replace('ی', 'ي'))],

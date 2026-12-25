@@ -31,7 +31,7 @@ const BY_HAND = `
 27:40 14:17 18:27 23:39 25:46 27:51 32:65 34:76~82; 28:39 7:18; 29:33 5:7 10:25 15:30 18:37; 30:57 6:14; 33:21 8:11
 34:33 5:7,12 9:32 17:46 22:63 28:72; 36:47 7:12 12:16 18:30; 39:43 6:12; 40:61 7:10 9:20 15:27; 42:20 5:10 9:23 14:31 16:34
 45:5 3:8 10:17 15:31 17:37; 47:15 5:8~11 11:21 14:26 17:30 22:42 26:48 31:53 34:59; 50:38 9:14; 58:4 3:9 10:21 13:28 16:39 20:63 23:69
-62:8 5:10 8:17 13:28; 69:7 7:18; 73:20 15:33 19:43 23:61 25:72 30:83 35:89 43:98 48:105 52:114 56:120 60:129 72:150 74:156; 78:37 6:21; 78:38 5:8
+62:8 5:10 8:17 13:28; 69:7 7:18; 73:20 15:33 19:43 23:61 25:72 30:83 35:89 43:98 48:104 52:113 56:119 60:128 72:149 74:155; 78:37 6:21; 78:38 5:8
 78:40 4:11 10:31; 79:40 5:29; 83:14 1:4; 84:6 2:2 7:22; 85:8 3:5~8; 85:10 5:12 8:19 11:24; 85:11 5:10 7:15 11:20; 89:15 6:9 7:13 8:18; 89:21 1:11
 89:23 3:9 6:22; 90:17 5:20 7:31; 91:13 4:5 6:26; 91:14 1:8 2:12 6:19; 93:2 1:3; 93:3 3:7; 93:4 3:5; 93:5 3:8; 93:6 3:4; 93:7 2:4; 93:8 2:5; 93:9 2:6
 93:10 2:15; 95:6 5:9; 98:1 8:12 9:19; 98:5 9:32 11:38 13:41; 98:6 12:17; 98:8 9:20 12:25 15:28 17:40; 103:3 3:7 5:11 7:21; 110:3 3:15 4:20
@@ -314,19 +314,23 @@ describe('where a meaning can be divided stands in the data', () => {
         if (!places) continue;
         count.verses++;
         const verse = timed(text, i + 1, i + 1);
+        const ends = [text.verses[i]!.words.length, ...places.map(([word]) => word)];
         for (const format of ['tall', 'square', 'wide'] as const) {
           let before = 0;
           for (const clip of makeClips(text, verse, format, silence(lengthOf(verse)))) {
-            const known = places.find(([word]) => word === clip.spans[0]!.from);
+            const { from, to } = clip.spans[0]!;
+            const known = places.find(([word]) => word === from);
             if (known) count.cuts++;
-            if (known && (known[1] !== before || clip.check.includes('text'))) count.wrong.push(`${surah}:${clip.id} ${format}`);
+            // A part may only be marked for its end, when that place is not in the data.
+            const sure = !clip.check.includes('text') || !ends.includes(to);
+            if (known && (known[1] !== before || !sure)) count.wrong.push(`${surah}:${clip.id} ${format}`);
             before += kurdishWords(clip.text).length;
           }
         }
       }
     }
-    expect(count).toMatchObject({ verses: 7, wrong: [] });
-    expect(count.cuts).toBeGreaterThan(20);
+    expect(count).toMatchObject({ verses: 153, wrong: [] });
+    expect(count.cuts).toBeGreaterThan(500);
   });
 
   it('and then the verse is cut there, surely, at every place at once', () => {
