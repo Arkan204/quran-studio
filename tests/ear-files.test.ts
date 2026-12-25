@@ -18,7 +18,7 @@ const raw = { weights: noise(5_000_000, 1), runtime: noise(3_000_000, 2) };
 const zips = new Map<string, Buffer>();
 for (const name of ['weights', 'runtime'] as const) {
   const { zip, start, size } = zipOf(name, raw[name]);
-  const url = `${SITE}assets/${name}-12345678.zip`;
+  const url = `${SITE}assets/ear-${name}-12345678.woff2`;
   zips.set(url, zip);
   Object.assign(files[name], { url, start, size, full: raw[name].length });
 }
@@ -63,7 +63,7 @@ beforeEach(() => {
   vi.stubGlobal('caches', { open: async (name: string) => (name === 'quran-studio /studio/ ear' ? shelf : Promise.reject(new Error(name))) });
   vi.stubGlobal('fetch', async (url: string, { headers }: { headers: { range: string } }) => {
     const [from, last] = headers.range.match(/\d+/g)!.map(Number) as [number, number];
-    asked.push(`${url.slice(SITE.length + 7, -13)} ${from}`);
+    asked.push(`${/ear-(\w+)-/.exec(url)![1]} ${from}`);
     const zip = zips.get(url)!;
     const answer = odd?.(url, zip);
     if (answer) return answer;
@@ -83,7 +83,7 @@ const ignore = (): void => {};
 
 describe('what listens to an own sound', () => {
   it('is loaded once for this device, and what an older version has left goes away', async () => {
-    shelf.kept.set(`${SITE}assets/weights-old.zip?0`, new Blob(['old']));
+    shelf.kept.set(`${SITE}assets/ear-weights-old.woff2?0`, new Blob(['old']));
     const marks: number[] = [];
     await expectAll((await open()).loadEar({}, (done) => marks.push(done)));
     expect(asked).toHaveLength(partsOf(files.weights) + partsOf(files.runtime));

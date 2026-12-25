@@ -11,7 +11,7 @@ import { answerTo, Line } from './sounds.mjs';
 import { settle, soon, waysOf, western } from './ways.mjs';
 
 const DIST = resolve(process.env.DIST ?? 'dist');
-const ALL = readdirSync(join(DIST, 'assets')).filter((name) => name.endsWith('.zip')).reduce((sum, name) => sum + statSync(join(DIST, 'assets', name)).size, 0);
+const ALL = readdirSync(join(DIST, 'assets')).filter((name) => name.startsWith('ear-')).reduce((sum, name) => sum + statSync(join(DIST, 'assets', name)).size, 0);
 
 /** The line to the site. `off`: what listens to sounds is not to be had. `sent` counts its bytes. */
 class Site extends Line {
@@ -20,13 +20,13 @@ class Site extends Line {
   asked = 0;
   answer = async ({ url, headers, socket }, response, next) => {
     const { pathname } = new URL(url, 'http://localhost');
-    if (!pathname.endsWith('.zip')) return next();
+    if (!pathname.startsWith('/assets/ear-')) return next();
     this.asked++;
     if (this.off) return socket.destroy();
     const file = await readFile(join(DIST, pathname));
     const [from, last] = headers.range.match(/\d+/g).map(Number);
     const part = file.subarray(from, last + 1);
-    response.writeHead(206, { 'content-type': 'application/zip', 'content-length': part.length, 'content-range': `bytes ${from}-${from + part.length - 1}/${file.length}` });
+    response.writeHead(206, { 'content-type': 'font/woff2', 'content-length': part.length, 'content-range': `bytes ${from}-${from + part.length - 1}/${file.length}` });
     const { write } = response;
     response.write = (piece) => ((this.sent += piece.length), write.call(response, piece));
     await this.send(response, part);
@@ -112,7 +112,7 @@ try {
   await heard();
   check('the next sound is recognised without loading anything', (await surah()) === 95 && site.sent === 0, await textOf('.note'));
   check('everything of it is kept once', (await page.evaluate(async () => {
-    const caches_ = await Promise.all((await caches.keys()).map(async (name) => [name, (await (await caches.open(name)).keys()).filter(({ url }) => url.includes('.zip'))]));
+    const caches_ = await Promise.all((await caches.keys()).map(async (name) => [name, (await (await caches.open(name)).keys()).filter(({ url }) => url.includes('assets/ear-'))]));
     return caches_.filter(([name, files]) => files.length > 0 && !name.endsWith(' ear')).length;
   })) === 0);
 

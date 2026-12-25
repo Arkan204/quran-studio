@@ -98,7 +98,7 @@ async function withPolicy(answer) {
 self.addEventListener('fetch', (event) => {
   const { method, url, headers, destination } = event.request;
   const { origin, pathname } = new URL(url);
-  if (method !== 'GET' || origin !== self.location.origin || headers.has('range') || pathname.endsWith('.zip')) return;
+  if (method !== 'GET' || origin !== self.location.origin || headers.has('range') || pathname.startsWith(`${HERE}assets/ear-`)) return;
   const answer = pathname.startsWith(`${HERE}assets/`) ? keptFirst(event) : freshFirst(event, pathname.startsWith(`${HERE}data/`) ? TEXTS : SITE);
   event.respondWith(destination === 'worker' ? withPolicy(answer) : answer);
 });

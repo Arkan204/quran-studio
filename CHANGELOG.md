@@ -2,6 +2,11 @@
 
 What is new for the people who use the studio. Versions follow [Semantic Versioning](https://semver.org).
 
+## 1.5.1 (2026-12-25)
+
+- Some web servers refuse to hand out zip files. On those, version 1.5.0 could not recognise the verses in a sound of your own. Now it
+  can. The live page was never affected.
+
 ## 1.5.0 (2026-12-25)
 
 - Made for weak internet. When the line breaks while something is loading, the studio says that it is waiting, and goes on by itself

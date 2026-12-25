@@ -1,6 +1,6 @@
 {
   "name": "quran-studio",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "private": true,
   "description": "Make Quran videos in the browser: verses timed to the reciter, with their meaning in Kurdish",
   "license": "MIT",

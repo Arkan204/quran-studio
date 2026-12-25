@@ -101,7 +101,9 @@ export function zipOf(name: string, file: Buffer): { zip: Buffer; start: number;
 
 /**
  * For `import file from './large.onnx?packed'`. Many servers pack such a file on the way, and the browser cannot use a part of what
- * they send then, so a line that breaks would lose everything. A zip they leave as it is. See src/lib/ear/files.ts.
+ * they send then, so a line that breaks would lose everything. A zip they leave as it is, but some servers refuse everything that ends
+ * with .zip, and download programs take it away from the page. Every server hands out fonts, and as they are, so it is named like one.
+ * See src/lib/ear/files.ts.
  */
 const packed = (build: boolean): Plugin => ({
   name: 'packed',
@@ -119,7 +121,7 @@ const packed = (build: boolean): Plugin => ({
     const full = file.length;
     if (!build) return `import url from ${JSON.stringify(`${path}?url`)}; export default { url, start: 0, size: ${full}, full: ${full} };`;
     const { zip, start, size } = zipOf(basename(path!), file);
-    const asset = this.emitFile({ type: 'asset', name: `${parse(path!).name}.zip`, source: zip });
+    const asset = this.emitFile({ type: 'asset', name: `ear-${parse(path!).name}.woff2`, source: zip });
     return `export default { url: import.meta.ROLLUP_FILE_URL_${asset}, start: ${start}, size: ${size}, full: ${full} };`;
   }
 });
@@ -141,7 +143,7 @@ const offline: Plugin = {
   name: 'offline',
   apply: 'build',
   writeBundle({ dir }) {
-    const program = readdirSync(`${dir}/assets`).filter((name) => !name.endsWith('.zip'));
+    const program = readdirSync(`${dir}/assets`).filter((name) => !name.startsWith('ear-'));
     writeFileSync(`${dir}/offline.json`, JSON.stringify(['./', 'icon.svg', 'manifest.webmanifest', 'licences.txt', ...program.map((name) => `assets/${name}`)]));
   }
 };

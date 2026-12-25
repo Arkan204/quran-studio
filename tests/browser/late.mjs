@@ -18,7 +18,8 @@ const [, program] = /assets\/(index-[^"]+\.js)/.exec(readFileSync(join(DIST, 'in
 const renamed = program.replace('index-', 'index-new-');
 /** What listens to own sounds. The app keeps it in parts, in a place of its own. */
 const EAR = 'quran-studio / ear';
-const zip = `assets/${readdirSync(join(DIST, 'assets')).find((name) => name.endsWith('.zip'))}`;
+const assets = readdirSync(join(DIST, 'assets'));
+const zip = `assets/${assets.find((name) => name.startsWith('ear-'))}`;
 const inNew = (text) => text.replaceAll(program, renamed);
 
 function answerOf(path) {
@@ -77,11 +78,13 @@ const keptIs = async (name) => (await kept()).whole && (await kept()).program ==
 const earIn = () =>
   page.evaluate(async () => {
     const places = [];
-    for (const name of await caches.keys()) if ((await (await caches.open(name)).keys()).some(({ url }) => url.includes('.zip'))) places.push(name);
+    for (const name of await caches.keys()) if ((await (await caches.open(name)).keys()).some(({ url }) => url.includes('assets/ear-'))) places.push(name);
     return places.join();
   });
 
 try {
+  // Some servers refuse others, .zip for example, and then a part of the studio is missing there.
+  check('every file has an ending that all servers hand out', assets.every((name) => /\.(js|css|woff2|ttf|wasm)$/.test(name)), assets.join(', '));
   state.bad = 'licences.txt'; // the last one of the files that are kept, so the page itself does not need it
   await page.goto(SITE);
   await page.waitForSelector('.four .row');

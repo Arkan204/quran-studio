@@ -104,8 +104,8 @@ first visit everything that is only for later is loaded after the first video.
 
 **What listens lies in a zip.** Many servers pack a large file on the way, and a browser cannot use a part of what they send then,
 so after a break all 19 MB would come again. A zip they leave as it is. So the build puts the network and its runtime into one each
-(`?packed` in `vite.config.ts`). The app loads them in parts of 2 MB, keeps every part on the device as soon as it is here, and
-unpacks them when it needs them.
+(`?packed` in `vite.config.ts`). Their names end like a font, because some servers refuse to hand out a zip. The app loads them in
+parts of 2 MB, keeps every part on the device as soon as it is here, and unpacks them when it needs them.
 
 **Where a verse is divided.** Kurdish says things in another order than Arabic, so the two texts often don't have their halves in
 the same place. The app weighs the pause marks of the verse, the commas of the meaning, and the words of the two languages that
