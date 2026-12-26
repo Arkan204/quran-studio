@@ -252,6 +252,7 @@
   .text { position: absolute; inset-block: 0; border-radius: 5px; overflow: hidden; background: var(--meaning); color: #dce6e3; padding: 0 8px; display: flex; align-items: center; cursor: pointer; }
   .text.on { background: var(--meaning-on); }
   .text.rushed { color: #ffc97a; }
+  .text.on.rushed { color: #ffd9a2; }
   .text span { flex: 1; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   .lanes .sound { border-radius: 5px; background: var(--well); cursor: pointer; }

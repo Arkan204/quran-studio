@@ -149,6 +149,7 @@
   .text { position: absolute; inset-block: 0; border-radius: 6px; background: var(--meaning); color: #dce6e3; padding: 0 10px; display: flex; align-items: center; overflow: hidden; }
   .text.on { background: var(--meaning-on); }
   .text.rushed { color: #ffc97a; }
+  .text.on.rushed { color: #ffd9a2; }
   .text span { flex: 1; min-width: 0; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   canvas { position: absolute; top: 0; height: 100%; pointer-events: none; }
   .head { position: absolute; inset-block: 0; left: calc(50% - 1px); width: 2px; background: var(--mark); pointer-events: none; }
