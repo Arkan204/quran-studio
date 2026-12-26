@@ -77,9 +77,10 @@
     box.focus();
   }
 
-  /** Enter takes the first row. When its answer is not here yet, it waits for it. */
+  /** Enter takes the first row of what was searched for. When its answer is not here yet, it waits for it. */
   async function pickFirst(): Promise<void> {
     const words = wanted;
+    if (words === '') return;
     const [surah] = found;
     if (surah) return pick(surah.n);
     if (answer.to !== words) await ask(words);

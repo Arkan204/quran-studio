@@ -2,6 +2,13 @@
 
 What is new for the people who use the studio. Versions follow [Semantic Versioning](https://semver.org).
 
+## 1.5.4 (2026-12-26)
+
+- A font of your own is now also looked at for the letters that Kurdish texts have only in Arabic words, such as ح, ذ and ء, and for ڵ
+  before an alef. Some fonts draw them like another letter. The studio refuses such a font and tells you which letters are wrong.
+- Pressing Enter in the empty search field no longer changes the chosen surah.
+- Videos that you saved before look exactly as they did.
+
 ## 1.5.3 (2026-12-26)
 
 - Some fonts draw a Kurdish letter without its mark, or leave a hole in its place, and then a word turns into another word. The studio

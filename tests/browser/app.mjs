@@ -33,6 +33,11 @@ try {
   check('under the reciters stands whose words the meanings are', credit.includes(ckb ?? en ?? 'MP3Quran'), credit.replace(/\s+/g, ' ').slice(0, 220));
   await page.type('.search input', SURAH);
   await page.keyboard.press('Enter');
+  const surah = await textOf('.side.start .row.on');
+  await page.focus('.search input');
+  await page.keyboard.press('Enter');
+  await settle(100);
+  check('Enter in the empty search field changes nothing', (await textOf('.side.start .row.on')) === surah, surah.replace(/\s+/g, ' '));
   await press('ماهر موعەیقلی'); // he says every verse once
   await settle(600);
   await shot('1-start');
