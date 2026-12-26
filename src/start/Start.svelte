@@ -181,6 +181,7 @@
 
   /** Listens to the person's own sound and chooses the verses that are recited in it. `again`: what listens did not arrive before. */
   function pickFile(next: File, again = false): Promise<void> {
+    making = false; // a video that is being made ends here, and the file that takes its place must not end with it
     return work('own', async (signal, onstep) => {
       [file, own] = [next, null];
       const chosen = [number, first, last].join();

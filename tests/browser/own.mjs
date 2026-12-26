@@ -41,6 +41,17 @@ try {
 
   await page.goto(URL_);
   await page.waitForSelector('.four .row');
+  await page.waitForFunction(() => !document.querySelector('.make')?.disabled, { timeout: 60_000 });
+  await page.click('.make');
+  const busy = '.side.start progress, .side.start [role=progressbar], .bar';
+  await page.waitForSelector(busy, { timeout: 5000 });
+  await pick(sound);
+  await settle(500);
+  await heard();
+  check('a sound that is chosen while a video is being made is listened to', (await surah()) === 95 && (await range()) === '1 to 8' && !(await page.$('.line .clip')), `${await surah()}, ${await range()}`);
+
+  await page.goto(URL_);
+  await page.waitForSelector('.four .row');
   const before = `${await surah()} ${await range()}`;
   await pick(noise);
   await settle(300);
