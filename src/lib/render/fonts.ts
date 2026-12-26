@@ -117,6 +117,8 @@ export function newPen(width: number, height: number): { canvas: OffscreenCanvas
 // Fonts that a person can choose
 
 const LETTERS = [...'ئابپتجچحخدرڕزژسشعغفڤقکگلڵمنهەوۆیێ'];
+/** The letters of the Arabic words in the meanings. What a font lacks of them comes from the font behind it. */
+const ARABIC = [...'ءآأؤإةثذصضطظكىي'];
 /** Shows how large the letters of a font look. */
 const SAMPLE = 'تەفسیری قورئانی پیرۆز بە زمانی کوردی';
 /** Words from the meanings that go very high or very low in some font. */
@@ -203,9 +205,17 @@ export function namingFont({ family, zoom }: Face): string {
 }
 
 /** Letters without their mark and with it. When a font draws both of them alike, it is the second one that is wrong. */
-const PAIRS = ['رڕ', 'رژ', 'لڵ', 'یێ', 'یئ', 'فڤ', 'کگ', 'جچ'];
+const PAIRS = ['رڕ', 'رژ', 'لڵ', 'یێ', 'یئ', 'فڤ', 'کگ', 'جچ', 'صض', 'طظ'];
+/** Letters that many fonts draw alike, some of them only where no letter follows. No word turns into another one by that. */
+const SAME = ['هەة', 'کك', 'یيى', 'اأإآ', 'وؤ'];
 /** Alone, first, last and in the middle of a word, without the ink of a neighbour. */
 const PLACES = ['-', '-\u200d', '\u200d-', '\u200d-\u200d'];
+
+const isSame = (letter: string, other: string): boolean => letter === other || SAME.some((same) => same.includes(letter) && same.includes(other));
+
+/** Whether it is this letter that is wrong when it looks like another one. A font for Kurdish has its mistakes in the letters that only Arabic has. */
+const isWrong = (letter: string, other: string): boolean =>
+  !isSame(letter, other) && !PAIRS.includes(letter + other) && !(LETTERS.includes(letter) && ARABIC.includes(other));
 
 /**
  * The letters that look like another one or like a space, alone or somewhere in a word. There a word would turn into another word.
@@ -215,16 +225,19 @@ export function alike(inkOf: (text: string) => number): string[] {
   const wrong = new Set<string>();
   for (const place of PLACES) {
     const same = new Map<number, string[]>();
-    for (const letter of [...LETTERS, ' ']) {
+    for (const letter of [...LETTERS, ' ', ...ARABIC]) {
       const ink = inkOf(place.replace('-', letter));
       same.set(ink, [...(same.get(ink) ?? []), letter]);
     }
-    for (const letters of same.values()) {
-      if (letters.length === 1 || letters.join('') === 'هە') continue; // most fonts draw these two alike where no letter follows
-      for (const letter of letters) if (!PAIRS.some(([plain, marked]) => plain === letter && letters.includes(marked!))) wrong.add(letter);
+    for (const all of same.values()) {
+      // An Arabic letter that looks like its Kurdish twin is as right or as wrong as that one, and only the Kurdish one is named.
+      const letters = all.filter((letter) => !ARABIC.includes(letter) || !all.some((other) => LETTERS.includes(other) && isSame(letter, other)));
+      for (const letter of letters) if (letters.some((other) => isWrong(letter, other))) wrong.add(letter);
     }
   }
-  return LETTERS.filter((letter) => wrong.has(letter));
+  // Many fonts have one glyph for these two letters together, and some have forgotten the mark there.
+  if (['', '\u200d'].some((before) => inkOf(`${before}لا`) === inkOf(`${before}ڵا`))) wrong.add('ڵ');
+  return [...LETTERS, ...ARABIC].filter((letter) => wrong.has(letter));
 }
 
 /** The letters that a font draws like another one. */

@@ -362,7 +362,7 @@ describe('alike', () => {
   const font = (same: Record<string, string>): string[] => {
     const seen: string[] = [];
     return alike((text) => {
-      const drawn = same[text] ?? same[text.replaceAll('\u200d', '')] ?? text;
+      const drawn = same[text] ?? text.replace(/[^\u200d]+/, (letters) => same[letters] ?? letters);
       if (!seen.includes(drawn)) seen.push(drawn);
       return seen.indexOf(drawn);
     });
@@ -382,6 +382,19 @@ describe('alike', () => {
   it('looks at every place in a word, and finds a letter that is not there at all', () => {
     expect(font({ '\u200dڵ\u200d': '\u200dل\u200d' })).toEqual(['ڵ']);
     expect(font({ چ: ' ' })).toEqual(['چ']);
+  });
+
+  it('looks at the letters of Arabic words, too', () => {
+    expect(font({ ك: 'گ' })).toEqual(['ك']);
+    expect(font({ ظ: 'ط' })).toEqual(['ظ']);
+    expect(font({ ط: 'ص' })).toEqual(['ص', 'ط']);
+    expect(font({ ك: 'ک', ي: 'ی', ى: 'ی', أ: 'ا', ة: 'ە' })).toEqual([]); // nobody mixes them up when reading
+    expect(font({ ێ: 'ی', ي: 'ی', ى: 'ی' })).toEqual(['ێ']);
+  });
+
+  it('finds a mark that is only forgotten where the letter and an alef are one glyph', () => {
+    expect(font({ ڵا: 'لا' })).toEqual(['ڵ']);
+    expect(font({ '\u200dڵا': '\u200dلا' })).toEqual(['ڵ']);
   });
 });
 
