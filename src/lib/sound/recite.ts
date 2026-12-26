@@ -4,7 +4,7 @@ import { partOf } from './levels.ts';
 import { measure } from './measure.ts';
 import { together } from './net.ts';
 import { playable } from './playable.ts';
-import { edgesOf, lastFor, loadTimes, missingOf, roomOf, shifted, stretchOf } from './times.ts';
+import { COLD, edgesOf, lastFor, loadTimes, missingOf, roomOf, shifted, stretchOf } from './times.ts';
 import { cutSlice, loadSlice, openTrack } from './track.ts';
 
 export { SoundError, type SoundProblem } from './error.ts';
@@ -56,8 +56,9 @@ export async function fetchRecitation(
   // The times belong to one file. If another one takes its place, verses would come at the wrong moment.
   if (track.size && track.size !== size) throw new SoundError('changed', url);
 
-  const room = roomOf(all, stretch);
-  const wide = cutSlice(await loadSlice(track, ...room, waiting, (done) => progress(LOADING * done)), ...room);
+  const [begin, end] = roomOf(all, stretch);
+  const early = Math.max(0, begin - COLD);
+  const wide = cutSlice(await loadSlice(track, early, end, waiting, (done) => progress(LOADING * done)), early, end);
   const peaks = await measure(wide.blob, waiting, (done) => progress(LOADING + (1 - LOADING) * done));
   const slice = cutSlice(wide, ...edgesOf(all, stretch, peaks, wide.start));
   const { start, length } = slice;

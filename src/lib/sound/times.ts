@@ -79,6 +79,11 @@ const SEAM = 0.15;
 const AROUND = 0.1;
 /** A decoder needs a moment of the sound before the place where it begins. */
 const WARM = 0.03;
+/**
+ * Seconds that are loaded in front of the room, only for listening. The first frames of a piece need bytes of the ones before them, so
+ * a decoder begins with silence. Inside the room that would be taken for the quietest moment of a voice that never rests.
+ */
+export const COLD = 0.2;
 
 /** The seconds in which a stretch lies, with the silence around it. Where exactly it begins and ends, only the sound can tell. */
 export function roomOf(timings: readonly Timing[], [from, to]: readonly [number, number]): [start: number, end: number] {

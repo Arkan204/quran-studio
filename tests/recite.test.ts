@@ -2,7 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Recitation, Reciter } from '../src/lib/types.ts';
 
 // Measuring how loud a sound is needs a browser.
-vi.mock('../src/lib/sound/measure.ts', () => ({ measure: async () => ({ rate: 100, data: new Uint8Array(1), length: 0.01 }) }));
+const { ear } = vi.hoisted(() => ({ ear: { hear: (_: Blob): Uint8Array<ArrayBuffer> | Promise<Uint8Array<ArrayBuffer>> => new Uint8Array(1) } }));
+vi.mock('../src/lib/sound/measure.ts', () => ({
+  measure: async (blob: Blob) => {
+    const data = await ear.hear(blob);
+    return { rate: 100, data, length: data.length / 100 };
+  }
+}));
 
 const SITE = 'https://example.org/studio/';
 const RECITER: Reciter = { key: 'somebody/r1', name: 'کەسێک', latin: 'Somebody' };
@@ -36,13 +42,18 @@ type Question = { headers?: { range?: string }; cache?: string };
  * A web server with the times and the sound. `about` is what the times say about the sound. `other` can choose another sound for a
  * question, "whole" for all of the sound whatever was asked, or "none" when the line is broken.
  */
-function serve(about: { size: number; mixed?: true }, sound: Uint8Array<ArrayBuffer>, other: (question: Question, url: string) => Uint8Array<ArrayBuffer> | 'whole' | 'none' | void = () => {}): void {
+function serve(
+  about: { size: number; mixed?: true },
+  sound: Uint8Array<ArrayBuffer>,
+  other: (question: Question, url: string) => Uint8Array<ArrayBuffer> | 'whole' | 'none' | void = () => {},
+  said: (number | number[])[][] = runs
+): void {
   vi.stubGlobal('document', { baseURI: SITE });
   vi.stubGlobal('fetch', async (url: string, question: Question = {}) => {
     let { headers } = question;
     const chosen = other(question, url);
     if (chosen === 'none') throw new TypeError('Failed to fetch');
-    if (url === `${SITE}data/times/somebody/r1.json`) return Response.json({ 112: { ...about, runs } });
+    if (url === `${SITE}data/times/somebody/r1.json`) return Response.json({ 112: { ...about, runs: said } });
     if (url !== 'https://cdn.mp3quran.net/audio/somebody/r1/112.mp3') return new Response('', { status: 404 });
     if (chosen === 'whole') headers = undefined;
     else if (chosen) sound = chosen;
@@ -60,6 +71,7 @@ const codeOf = (work: Promise<unknown>): Promise<unknown> => work.then(() => 'no
 let fetchRecitation: typeof import('../src/lib/sound/recite.ts').fetchRecitation;
 let fetchSample: typeof import('../src/lib/sound/recite.ts').fetchSample;
 beforeEach(async () => {
+  ear.hear = () => new Uint8Array(1);
   vi.resetModules();
   ({ fetchRecitation, fetchSample } = await import('../src/lib/sound/recite.ts'));
 });
@@ -90,6 +102,27 @@ describe('a recitation', () => {
     const recitation = await fetchRecitation(RECITER, 112, 1, 2, { basmala: true });
     expect(recitation.timings.map(({ ayah }) => ayah)).toEqual([0, 1, 2]);
     expect((await secondOf(recitation)) + recitation.timings[0]!.start).toBeCloseTo(beginOf(0), 2);
+  });
+
+  it('of a reciter who never rests begins where his voice is quietest, not where the cut has made the first frames silent', async () => {
+    serve({ size: sound.length }, sound, () => {}, [[0, -1, 50, 300], [1, -1, 0, 900], ...[2, 3, 4, 5, 6].map((ayah) => [ayah, -1, 0, 900])]);
+    // He is loud all the time, and a little less so 0.1 s before each verse. A decoder gives nothing for the first three frames of a piece.
+    const second = (ayah: number): number => 3.5 + 9 * (ayah - 1);
+    ear.hear = async (blob) => {
+      const from = await secondOf({ blob } as Recitation);
+      return Uint8Array.from({ length: Math.round((blob.size * 8) / 1280) }, (_, i) => {
+        const at = from + (i + 0.5) / 100;
+        const calm = [1, 2, 3, 4, 5, 6].some((ayah) => Math.abs(at - second(ayah) + 0.1) < 0.045);
+        return i < 8 ? 0 : calm ? 90 : 200;
+      });
+    };
+    for (const first of [2, 3, 4, 5, 6]) {
+      const recitation = await fetchRecitation(RECITER, 112, first, first);
+      const before = recitation.timings[0]!.start;
+      expect((await secondOf(recitation)) + before).toBeCloseTo(second(first), 2);
+      expect(before).toBeGreaterThan(0.1);
+      expect(before).toBeLessThan(0.1 + 0.03 + FRAME);
+    }
   });
 
   it('has a sample of whole verses that begins with the wished one', async () => {
