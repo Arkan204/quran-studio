@@ -2,6 +2,16 @@
 
 What is new for the people who use the studio. Versions follow [Semantic Versioning](https://semver.org).
 
+## 1.5.2 (2026-12-26)
+
+- A video that begins in the middle of a surah begins cleanly. Many reciters read on without a rest, and then up to 0.2 seconds of the
+  verse before could be heard at the start. Now the sound begins where the voice is quietest. Videos that you saved before stay as they
+  are; to get the better start, make the video again.
+- When you set the times of the verses by hand and pressed twice in the very last moment of the sound, the last verse was missing in
+  the video. Now every verse keeps its place.
+- A sound of your own that you chose while a video was being made was dropped without a word. Now the studio stops that video and
+  listens to your sound.
+
 ## 1.5.1 (2026-12-25)
 
 - Some web servers refuse to hand out zip files. On those, version 1.5.0 could not recognise the verses in a sound of your own. Now it
