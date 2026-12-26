@@ -91,7 +91,8 @@ export class Studio {
   #next = $state.raw<Project[]>([]);
   #group = '';
   #changed = 0;
-  #drags = 0;
+  /** The sound that was there when each drag began. */
+  readonly #drags = new Map<string, string>();
   /** Whether the next video was going to have the names, before somebody switched them on in this one. */
   #names: boolean | undefined;
   #timer = 0;
@@ -227,9 +228,14 @@ export class Studio {
 
   // Changes
 
-  /** A group for one drag: all that it changes is one undo step. Counted here, because the parts of the screen come and go. */
+  /**
+   * A group for one drag: all that it changes is one undo step. Counted here, because the parts of the screen come and go. When another
+   * voice comes meanwhile, it moves no edge any more.
+   */
   newDrag(): string {
-    return `drag-${++this.#drags}`;
+    const name = `drag-${this.#drags.size + 1}`;
+    this.#drags.set(name, this.project.sound.blob);
+    return name;
   }
 
   /** Changes with the same group become one undo step while they follow each other; a drag has its own group. */
@@ -339,6 +345,8 @@ export class Studio {
 
   /** `snap`: how far, in seconds, the edge may jump to a quiet place in the sound. */
   edge(side: 'start' | 'end', to: number, snap = 0, group = ''): void {
+    const sound = this.#drags.get(group);
+    if (sound !== undefined && sound !== this.project.sound.blob) return; // another voice came under the finger, and `to` is a second of the old one
     const at = snap > 0 ? quietest(this.peaks, to, snap) : to;
     const clips = moveEdge(this.clips, this.selected, side, at, this.project.sound.length);
     if (clips === this.clips) return;

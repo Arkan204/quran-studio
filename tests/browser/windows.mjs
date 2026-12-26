@@ -84,6 +84,27 @@ try {
   await page.keyboard.press('Escape');
   await settle(300);
 
+  // A voice that comes while a hand holds a border: the place of the hand is a second of the old one
+  const borders = async () => JSON.stringify((await kept())[0].clips.map(({ start, end }) => [start, end]));
+  line = 'slow';
+  await press('دەنگ', '.tabs');
+  await voice('میشاری عەفاسی');
+  const grip = await (await page.$('.line .clip.on .grip.end')).boundingBox();
+  const [x, y] = [grip.x + grip.width / 2, grip.y + 20];
+  const old = await borders();
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 12, y, { steps: 4 });
+  await settle(900);
+  const pulled = await borders();
+  await page.waitForFunction(() => !document.querySelector('.tabs .busy'), { timeout: 60_000 });
+  await settle(900);
+  const its = await borders();
+  await page.mouse.move(x - 40, y, { steps: 8 });
+  await page.mouse.up();
+  await settle(900);
+  check('a voice that comes while a hand holds a border keeps its own times', pulled !== old && its !== pulled && (await borders()) === its);
+
   // A new voice that comes late
   line = 'slow';
   await press('دەنگ', '.tabs');
