@@ -177,6 +177,7 @@ try {
 
   await page.click('.logo');
   await page.waitForSelector('.four .row');
+  await page.waitForSelector('[data-ayah="4"]'); // the verses come a moment after the rest of the start screen
   await page.click('[data-ayah="4"]');
   await page.click('.make');
   await made();

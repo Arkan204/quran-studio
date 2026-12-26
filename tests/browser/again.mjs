@@ -7,7 +7,11 @@ const { browser, page, problems, shot } = await open();
 const { count, textOf, has, press, find, make, made, part, kept, ready } = waysOf(page);
 const digits = (text) => text.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
 const range = async () => digits((await page.$$eval('.range input', (boxes) => boxes.map((box) => box.value))).join(' to '));
-const verse = (n) => page.click(`[data-ayah="${n}"]`).then(() => settle(120));
+const verse = async (n) => {
+  await page.waitForSelector(`[data-ayah="${n}"]`);
+  await page.click(`[data-ayah="${n}"]`);
+  await settle(120);
+};
 /** The verses begin at the same places of the recitation, whatever was cut off before them. */
 const same = (one, two, room = 0.021) => one.length === two.length && one.every((time, i) => Math.abs(time - two[i]) <= room);
 const lengths = (clips) => clips.slice(0, -1).map(({ start, end }) => end - start);

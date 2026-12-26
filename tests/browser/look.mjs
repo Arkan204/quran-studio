@@ -79,6 +79,7 @@ try {
   await shot('look-2-list');
   await page.keyboard.press('Escape');
   await settle(300);
+  await page.waitForSelector('[data-ayah="11"]');
   await page.click('[data-ayah="11"]');
   const { back } = await prefs();
   check('it is remembered for the next video', back?.blob === project.back.blob);
