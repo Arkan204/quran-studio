@@ -104,6 +104,16 @@ export function edgesOf(timings: readonly Timing[], stretch: readonly [number, n
   return [(timings[from - 1]?.end ?? 0) > start ? Math.max(start, seam(first) - WARM) : start, next === end ? Math.max(seam(next), timings[to - 1]!.start) : end];
 }
 
+/**
+ * Verses that somebody has marked by hand: each one lasts until the next mark, and the last one to the end when nobody has marked that.
+ * Marks keep their distance, so two touches in the last moment put one behind the end. A verse without any time would be missing in
+ * the video, so each one keeps a hundredth of a second there.
+ */
+export function timesOfMarks(marks: readonly number[], ayahs: readonly number[], length: number): Timing[] {
+  const begin = (k: number): number => Math.min(marks[k] ?? 0, length - 0.01 * (ayahs.length - k));
+  return ayahs.map((ayah, k) => ({ ayah, from: 0, start: begin(k), end: k + 1 < ayahs.length ? begin(k + 1) : (marks[k + 1] ?? length), words: null }));
+}
+
 /** The same times in a piece of the sound that begins at second `start` and has `length` seconds. */
 export function shifted(timings: readonly Timing[], start: number, length: number): Timing[] {
   const inside = (time: number): number => Math.min(length, Math.max(0, time - start));

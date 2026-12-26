@@ -15,7 +15,7 @@ import { inspect } from '../src/lib/sound/media.ts';
 import { frameAt, lengthOf, readMp3, tagSize, timeOf } from '../src/lib/sound/mp3.ts';
 import { download, loadJson } from '../src/lib/sound/net.ts';
 import { quietest } from '../src/lib/sound/pauses.ts';
-import { edgesOf, lastFor, roomOf, shifted, stretchOf, timingsOf } from '../src/lib/sound/times.ts';
+import { edgesOf, lastFor, roomOf, shifted, stretchOf, timesOfMarks, timingsOf } from '../src/lib/sound/times.ts';
 import { cutSlice, loadSlice, openTrack, sliceFile, varies, type Slice } from '../src/lib/sound/track.ts';
 import { usualLength } from '../src/lib/sound/usual.ts';
 import type { Peaks, Reciter, Surah, SurahText, Timing } from '../src/lib/types.ts';
@@ -441,6 +441,15 @@ describe('when a reciter says the words', () => {
     expect(last).toBeCloseTo(5.185, 2);
     // The same when only a piece of the sound was measured.
     expect(edgesOf(verses, [1, 2], later!, 2)).toEqual([expect.closeTo(start, 9), expect.closeTo(last, 9)]);
+  });
+
+  it('is marked by hand, and no verse is without time, also when the last ones are marked behind the end', () => {
+    const verses = [2, 3, 4];
+    const about = (marks: number[]): unknown[] => timesOfMarks(marks, verses, 10).map(({ ayah, start, end }) => [ayah, start, end]);
+    expect(about([1, 4, 7])).toEqual([[2, 1, 4], [3, 4, 7], [4, 7, 10]]);
+    expect(about([1, 4, 7, 9])).toEqual([[2, 1, 4], [3, 4, 7], [4, 7, 9]]);
+    expect(about([1, 10.1, 10.4, 10])).toEqual([[2, 1, 9.98], [3, 9.98, 9.99], [4, 9.99, 10]]);
+    expect(about([9.8, 10.1, 10.4])).toEqual([[2, 9.8, 9.98], [3, 9.98, 9.99], [4, 9.99, 10]]);
   });
 });
 

@@ -2,8 +2,8 @@
   import { retime } from '../lib/edit';
   import { quietest } from '../lib/sound/pauses';
   import { Player } from '../lib/sound/player';
+  import { timesOfMarks } from '../lib/sound/times';
   import type { Studio } from '../lib/studio.svelte';
-  import type { Timing } from '../lib/types';
   import { language } from '../lib/words.svelte';
   import Dialog from '../ui/Dialog.svelte';
   import Icon from '../ui/Icon.svelte';
@@ -109,7 +109,7 @@
   }
 
   function finish(): void {
-    const timings: Timing[] = ayahs.map((ayah, k) => ({ ayah, from: 0, start: marks[k] ?? 0, end: marks[k + 1] ?? length, words: null }));
+    const timings = timesOfMarks(marks, ayahs, length);
     studio.change({ timings, clips: retime(studio.clips, studio.text, timings, studio.project.format, studio.peaks) });
     studio.goTo(0);
     onclose();
