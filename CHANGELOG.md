@@ -2,6 +2,15 @@
 
 What is new for the people who use the studio. Versions follow [Semantic Versioning](https://semver.org).
 
+## 1.5.3 (2026-12-26)
+
+- Some fonts draw a Kurdish letter without its mark, or leave a hole in its place, and then a word turns into another word. The studio
+  has refused fonts that do this with ڕ, ڵ, ێ, ئ, ڤ, گ or چ. Now it finds every letter that looks like another one, and tells you which.
+- When the recitation of another reciter arrived while you were just pulling the edge of a part, the part could get a wrong time. Now it
+  keeps the times of the new recitation.
+- The meaning of the chosen part is easier to read in the timeline when it passes too quickly.
+- Videos that you saved before look exactly as they did.
+
 ## 1.5.2 (2026-12-26)
 
 - A video that begins in the middle of a surah begins cleanly. Many reciters read on without a rest, and then up to 0.2 seconds of the
