@@ -202,23 +202,40 @@ export function namingFont({ family, zoom }: Face): string {
   return -measure('ء', family, zoom).actualBoundingBoxDescent / LARGE > RAISED ? `"${HAMZA.name}", ${family}` : family;
 }
 
-/** Letters without their mark and with it. Some fonts leave the mark out. */
-const PAIRS = ['رڕ', 'لڵ', 'یێ', 'یئ', 'فڤ', 'کگ', 'جچ'];
-const PLACES = ['-', '-ب', 'ب-', 'ب-ب'];
+/** Letters without their mark and with it. When a font draws both of them alike, it is the second one that is wrong. */
+const PAIRS = ['رڕ', 'رژ', 'لڵ', 'یێ', 'یئ', 'فڤ', 'کگ', 'جچ'];
+/** Alone, first, last and in the middle of a word, without the ink of a neighbour. */
+const PLACES = ['-', '-\u200d', '\u200d-', '\u200d-\u200d'];
 
-/** The letters that a font draws like another one, alone or somewhere in a word. There a word would turn into another word. */
+/**
+ * The letters that look like another one or like a space, alone or somewhere in a word. There a word would turn into another word.
+ * @param inkOf a number for what a text looks like
+ */
+export function alike(inkOf: (text: string) => number): string[] {
+  const wrong = new Set<string>();
+  for (const place of PLACES) {
+    const same = new Map<number, string[]>();
+    for (const letter of [...LETTERS, ' ']) {
+      const ink = inkOf(place.replace('-', letter));
+      same.set(ink, [...(same.get(ink) ?? []), letter]);
+    }
+    for (const letters of same.values()) {
+      if (letters.length === 1 || letters.join('') === 'هە') continue; // most fonts draw these two alike where no letter follows
+      for (const letter of letters) if (!PAIRS.some(([plain, marked]) => plain === letter && letters.includes(marked!))) wrong.add(letter);
+    }
+  }
+  return LETTERS.filter((letter) => wrong.has(letter));
+}
+
+/** The letters that a font draws like another one. */
 export function unmarked({ family, zoom }: Face): string[] {
-  const inkOf = (text: string): Uint8ClampedArray => {
-    const { pen } = newPen(400, 400);
-    pen.font = `${80 * zoom}px ${family}`;
-    pen.fillText(text, 200, 250);
-    return pen.getImageData(0, 0, 400, 400).data;
-  };
-  const alike = (one: string, other: string): boolean => {
-    if (boxOf(one, family, zoom) !== boxOf(other, family, zoom)) return false;
-    const ink = inkOf(other);
-    return inkOf(one).every((value, k) => value === ink[k]);
-  };
-  const letters = PAIRS.map((pair) => [...pair] as [string, string]);
-  return letters.filter(([plain, marked]) => PLACES.some((place) => alike(place.replace('-', plain), place.replace('-', marked)))).map(([, marked]) => marked);
+  const { pen } = newPen(400, 400);
+  pen.textAlign = 'left';
+  pen.font = `${80 * zoom}px ${family}`;
+  return alike((text) => {
+    pen.clearRect(0, 0, 400, 400);
+    pen.fillText(text, 200 + pen.measureText(text).actualBoundingBoxLeft, 250); // the ink begins at the same place, however wide the letters are
+    const pixels = new Uint32Array(pen.getImageData(0, 0, 400, 400).data.buffer);
+    return pixels.reduce((ink, pixel) => Math.imul(ink ^ (pixel >>> 24), 16777619), 0);
+  });
 }

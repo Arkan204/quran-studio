@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { fadeAt, partOf, styleOf, textOf } from '../src/lib/render/frame.ts';
-import { drawable, FontError, mainFace, needFonts, type Face } from '../src/lib/render/fonts.ts';
+import { alike, drawable, FontError, mainFace, needFonts, type Face } from '../src/lib/render/fonts.ts';
 import { balance, layOut, piecesOf, roomFor, SIZE, stepFrom, wantedSizes, type Page, type Row } from '../src/lib/render/layout.ts';
 import { lookOf, LOOKS } from '../src/lib/render/looks.ts';
 import { Recent } from '../src/lib/render/recent.ts';
@@ -354,6 +354,34 @@ describe('textOf', () => {
       expect(drawable(tafsir, every)).toBe(text);
       expect(drawable(tafsir, none)).toBe(text.replace(/[\u064b-\u0652\u0670]/g, ''));
     }
+  });
+});
+
+describe('alike', () => {
+  /** What a font draws, as a number: `same` tells which texts it draws like another one. */
+  const font = (same: Record<string, string>): string[] => {
+    const seen: string[] = [];
+    return alike((text) => {
+      const drawn = same[text] ?? same[text.replaceAll('\u200d', '')] ?? text;
+      if (!seen.includes(drawn)) seen.push(drawn);
+      return seen.indexOf(drawn);
+    });
+  };
+
+  it('finds nothing in a font that draws every letter in its own way', () => {
+    expect(font({})).toEqual([]);
+    expect(font({ ە: 'ه' })).toEqual([]);
+  });
+
+  it('names the letter without its mark, and both when nobody knows which one is wrong', () => {
+    expect(font({ ڕ: 'ر' })).toEqual(['ڕ']);
+    expect(font({ ێ: 'ی', گ: 'ک' })).toEqual(['گ', 'ێ']);
+    expect(font({ د: 'ح' })).toEqual(['ح', 'د']);
+  });
+
+  it('looks at every place in a word, and finds a letter that is not there at all', () => {
+    expect(font({ '\u200dڵ\u200d': '\u200dل\u200d' })).toEqual(['ڵ']);
+    expect(font({ چ: ' ' })).toEqual(['چ']);
   });
 });
 
